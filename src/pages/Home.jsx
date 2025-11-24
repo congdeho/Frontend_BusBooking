@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FaMapMarkerAlt, FaCalendarAlt, FaSearch, FaBus } from 'react-icons/fa';
 
@@ -10,6 +10,25 @@ const Home = () => {
     date: ''
   });
 
+  const [routes, setRoutes] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    // Lấy danh sách tuyến đường từ API
+    fetch('http://localhost:8080/api/routes', {
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json'
+      }
+    })
+      .then(res => res.json())
+      .then(data => {
+        setRoutes(data);
+        setLoading(false);
+      })
+      .catch(() => setLoading(false));
+  }, []);
+
   const handleInputChange = (e) => {
     const { name, value } = e.target;
     setSearchData(prev => ({
@@ -20,16 +39,16 @@ const Home = () => {
 
   const handleSearch = (e) => {
     e.preventDefault();
-    // Navigate to search results page with query params
-    navigate(`/search?from=${searchData.from}&to=${searchData.to}&date=${searchData.date}`);
+    // Lọc tuyến theo startPoint/endPoint (không phân biệt hoa thường, bỏ khoảng trắng)
+    const filteredRoutes = routes.filter(route =>
+      route.startPoint.toLowerCase().includes(searchData.from.trim().toLowerCase()) &&
+      route.endPoint.toLowerCase().includes(searchData.to.trim().toLowerCase())
+    );
+    navigate('/routes', { state: { searchResults: filteredRoutes, searchData } });
   };
 
-  const popularRoutes = [
-    { from: 'Hà Nội', to: 'Hải Phòng', price: '150.000đ' },
-    { from: 'TP.HCM', to: 'Đà Lạt', price: '250.000đ' },
-    { from: 'Hà Nội', to: 'Vinh', price: '200.000đ' },
-    { from: 'TP.HCM', to: 'Nha Trang', price: '300.000đ' },
-  ];
+  // Lấy 2 tuyến đầu làm phổ biến
+  const popularRoutes = routes.slice(0, 2);
 
   return (
     <div className="min-h-screen">
@@ -123,24 +142,30 @@ const Home = () => {
         <h2 className="text-3xl font-bold text-center mb-10 text-gray-800">
           Tuyến đường phổ biến
         </h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          {popularRoutes.map((route, index) => (
-            <div
-              key={index}
-              className="bg-white rounded-lg shadow-md hover:shadow-xl transition duration-300 p-6 cursor-pointer"
-              onClick={() => navigate(`/search?from=${route.from}&to=${route.to}`)}
-            >
-              <div className="flex items-center justify-between mb-4">
-                <FaBus className="text-primary-600 text-2xl" />
-                <span className="text-primary-600 font-bold text-lg">{route.price}</span>
+        {loading ? (
+          <div className="text-center text-gray-500">Đang tải...</div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            {popularRoutes.map((route, index) => (
+              <div
+                key={route.routeId || index}
+                className="bg-white rounded-lg shadow-md hover:shadow-xl transition duration-300 p-6 cursor-pointer"
+                onClick={() => navigate(`/routes`, { state: { searchResults: [route], searchData: { from: route.startPoint, to: route.endPoint } } })}
+              >
+                <div className="flex items-center justify-between mb-4">
+                  <FaBus className="text-primary-600 text-2xl" />
+                  <span className="text-primary-600 font-bold text-lg">
+                    {route.basePrice ? route.basePrice.toLocaleString('vi-VN') + 'đ' : ''}
+                  </span>
+                </div>
+                <h3 className="text-lg font-semibold text-gray-800 mb-2">
+                  {route.startPoint} - {route.endPoint}
+                </h3>
+                <p className="text-gray-600 text-sm">Nhiều chuyến trong ngày</p>
               </div>
-              <h3 className="text-lg font-semibold text-gray-800 mb-2">
-                {route.from} - {route.to}
-              </h3>
-              <p className="text-gray-600 text-sm">Nhiều chuyến trong ngày</p>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Features Section */}

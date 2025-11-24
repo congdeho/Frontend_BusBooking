@@ -1,47 +1,22 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { FaBus, FaUser, FaPhone, FaEnvelope, FaClock, FaMapMarkerAlt } from 'react-icons/fa';
+import { createBooking } from '../services/bookingService';
 
 const Payment = () => {
-  const { busId } = useParams();
-  const [searchParams] = useSearchParams();
+  const location = useLocation();
   const navigate = useNavigate();
-
   const [paymentMethod, setPaymentMethod] = useState('vnpay');
-  const [bookingInfo, setBookingInfo] = useState(null);
-  const [timeLeft, setTimeLeft] = useState(5 * 60 + 56); // 5:56 in seconds
+  const [timeLeft, setTimeLeft] = useState(5 * 60); // 5:00 in seconds
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
 
-  const from = searchParams.get('from');
-  const to = searchParams.get('to');
-  const date = searchParams.get('date');
-  const seats = searchParams.get('seats')?.split(',') || [];
-  const customerName = searchParams.get('name');
-  const customerPhone = searchParams.get('phone');
-  const customerEmail = searchParams.get('email');
-
-  useEffect(() => {
-    // Fetch booking details - Mock data
-    const mockBooking = {
-      id: busId,
-      company: 'Nam Hải Limousine',
-      busType: 'Limousine 34 giường',
-      from: from,
-      to: to,
-      date: date,
-      departureTime: '17:00',
-      arrivalTime: '19:30',
-      pickupPoint: 'Văn Phòng Phạm Ngũ Lão',
-      dropoffPoint: 'VP Phan Thiết',
-      seats: seats,
-      pricePerSeat: 180000,
-      customer: {
-        name: customerName,
-        phone: customerPhone,
-        email: customerEmail
-      }
-    };
-    setBookingInfo(mockBooking);
-  }, [busId]);
+  // Nhận dữ liệu từ location.state
+  const schedule = location.state?.schedule;
+  const selectedSeats = location.state?.selectedSeats || [];
+  const contact = location.state?.contact || {};
+  const extras = location.state?.extras || [];
 
   // Countdown timer
   useEffect(() => {
@@ -69,30 +44,47 @@ const Payment = () => {
   };
 
   const calculateTotal = () => {
-    if (!bookingInfo) return 0;
-    return bookingInfo.seats.length * bookingInfo.pricePerSeat;
+    const seatPrice = (schedule?.price || schedule?.basePrice || 0) * selectedSeats.length;
+    const extrasPrice = extras.reduce((sum, ex) => sum + (ex.price * (ex.count || 0)), 0);
+    return seatPrice + extrasPrice;
   };
 
-  const handlePayment = () => {
-    // TODO: Call API to process payment
-    const paymentData = {
-      bookingId: bookingInfo.id,
-      amount: calculateTotal(),
-      paymentMethod: 'vnpay',
-      returnUrl: window.location.origin + '/payment-result'
-    };
-
-    console.log('Processing payment:', paymentData);
-    
-    // Simulate VNPay redirect
-    alert('Đang chuyển đến cổng thanh toán VNPay...');
-    // In production: window.location.href = vnpayUrl;
+  const handlePayment = async () => {
+    setLoading(true);
+    setError('');
+    setSuccess('');
+    // Giả lập thanh toán thành công
+    setTimeout(async () => {
+      // Gọi API đặt vé lên backend
+      try {
+        const bookingData = {
+          scheduleId: schedule.scheduleId,
+          passengers: selectedSeats.map(seat => ({
+            fullName: contact.name,
+            phone: contact.phone,
+            email: contact.email,
+            seatNumber: seat.seatNumber,
+            price: schedule.price || schedule.basePrice || 0
+          })),
+          paymentMethod: paymentMethod.toUpperCase(),
+          extras: extras.filter(ex => ex.count > 0).map(ex => ({ name: ex.name, count: ex.count, price: ex.price })),
+        };
+        await createBooking(bookingData);
+        setSuccess('Thanh toán thành công! Vé đã được đặt.');
+        // Chuyển sang trang kết quả
+        navigate('/payment-result', { state: { bookingData } });
+      } catch (err) {
+        setError('Thanh toán thất bại. Vui lòng thử lại.');
+      } finally {
+        setLoading(false);
+      }
+    }, 2000);
   };
 
-  if (!bookingInfo) {
+  if (!schedule || selectedSeats.length === 0) {
     return (
       <div className="flex items-center justify-center min-h-screen">
-        <div className="animate-spin rounded-full h-16 w-16 border-t-4 border-b-4 border-primary-600"></div>
+        <div className="text-lg text-gray-500">Không có dữ liệu đặt vé. Vui lòng quay lại chọn chuyến và ghế.</div>
       </div>
     );
   }
@@ -105,6 +97,8 @@ const Payment = () => {
           <p className="text-sm">Thời gian thanh toán còn lại</p>
           <p className="text-2xl font-bold">{formatTime(timeLeft)}</p>
         </div>
+        {error && <div className="mb-4 text-red-600 text-center">{error}</div>}
+        {success && <div className="mb-4 text-green-600 text-center">{success}</div>}
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Left Column - Payment Methods */}
@@ -112,20 +106,17 @@ const Payment = () => {
             {/* Trip Information */}
             <div className="bg-white rounded-lg shadow-md p-6 mb-6">
               <h2 className="text-xl font-bold text-gray-800 mb-4">Thông tin chuyến đi</h2>
-              
               <div className="flex items-start gap-4 mb-4">
                 <div className="w-20 h-20 bg-gradient-to-br from-blue-100 to-blue-200 rounded-lg flex items-center justify-center flex-shrink-0">
                   <FaBus className="text-blue-600 text-3xl" />
                 </div>
-                
                 <div className="flex-1">
-                  <h3 className="text-lg font-bold text-gray-800">{bookingInfo.company}</h3>
-                  <p className="text-sm text-gray-600 mb-2">{bookingInfo.busType}</p>
-                  
+                  <h3 className="text-lg font-bold text-gray-800">{schedule?.busName || 'Xe khách'}</h3>
+                  <p className="text-sm text-gray-600 mb-2">{schedule?.busType || ''}</p>
                   <div className="flex items-center gap-4 text-sm">
                     <div>
-                      <p className="font-semibold">{bookingInfo.departureTime}</p>
-                      <p className="text-gray-600">{bookingInfo.pickupPoint}</p>
+                      <p className="font-semibold">{schedule?.departureTime ? new Date(schedule.departureTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}</p>
+                      <p className="text-gray-600">{schedule?.startPoint || schedule?.departureStation || ''}</p>
                     </div>
                     <div className="flex items-center text-gray-400">
                       <div className="w-8 border-t-2 border-dashed"></div>
@@ -133,30 +124,28 @@ const Payment = () => {
                       <div className="w-8 border-t-2 border-dashed"></div>
                     </div>
                     <div>
-                      <p className="font-semibold">{bookingInfo.arrivalTime}</p>
-                      <p className="text-gray-600">{bookingInfo.dropoffPoint}</p>
+                      <p className="font-semibold">{schedule?.arrivalTime ? new Date(schedule.arrivalTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}</p>
+                      <p className="text-gray-600">{schedule?.endPoint || schedule?.arrivalStation || ''}</p>
                     </div>
                   </div>
-
                   <div className="mt-3 flex items-center gap-4 text-sm text-gray-700">
                     <div className="flex items-center">
                       <FaMapMarkerAlt className="mr-1 text-primary-600" />
-                      <span>{from} → {to}</span>
+                      <span>{schedule?.startPoint || schedule?.departureStation || ''} → {schedule?.endPoint || schedule?.arrivalStation || ''}</span>
                     </div>
                     <span>•</span>
-                    <span>Ngày {date}</span>
+                    <span>Ngày {schedule?.departureTime ? new Date(schedule.departureTime).toLocaleDateString('vi-VN') : ''}</span>
                   </div>
                 </div>
               </div>
-
               <div className="border-t pt-4">
                 <div className="flex justify-between items-center text-sm mb-2">
                   <span className="text-gray-600">Ghế đã chọn:</span>
-                  <span className="font-semibold text-gray-800">{bookingInfo.seats.join(', ')}</span>
+                  <span className="font-semibold text-gray-800">{selectedSeats.map(s => s.seatNumber).join(', ')}</span>
                 </div>
                 <div className="flex justify-between items-center text-sm">
                   <span className="text-gray-600">Số lượng:</span>
-                  <span className="font-semibold text-gray-800">{bookingInfo.seats.length} ghế</span>
+                  <span className="font-semibold text-gray-800">{selectedSeats.length} ghế</span>
                 </div>
               </div>
             </div>
@@ -164,29 +153,26 @@ const Payment = () => {
             {/* Customer Information */}
             <div className="bg-white rounded-lg shadow-md p-6 mb-6">
               <h2 className="text-xl font-bold text-gray-800 mb-4">Thông tin liên hệ</h2>
-              
               <div className="space-y-3">
                 <div className="flex items-center">
                   <FaUser className="text-gray-400 mr-3" />
                   <div>
                     <p className="text-xs text-gray-500">Hành khách</p>
-                    <p className="font-semibold text-gray-800">{bookingInfo.customer.name}</p>
+                    <p className="font-semibold text-gray-800">{contact.name}</p>
                   </div>
                 </div>
-                
                 <div className="flex items-center">
                   <FaPhone className="text-gray-400 mr-3" />
                   <div>
                     <p className="text-xs text-gray-500">Số điện thoại</p>
-                    <p className="font-semibold text-gray-800">{bookingInfo.customer.phone}</p>
+                    <p className="font-semibold text-gray-800">{contact.phone}</p>
                   </div>
                 </div>
-                
                 <div className="flex items-center">
                   <FaEnvelope className="text-gray-400 mr-3" />
                   <div>
                     <p className="text-xs text-gray-500">Email</p>
-                    <p className="font-semibold text-gray-800">{bookingInfo.customer.email}</p>
+                    <p className="font-semibold text-gray-800">{contact.email}</p>
                   </div>
                 </div>
               </div>
@@ -250,17 +236,19 @@ const Payment = () => {
               
               <div className="space-y-3 mb-4">
                 <div className="flex justify-between text-sm">
-                  <span className="text-gray-600">Giá vé ({bookingInfo.seats.length} ghế)</span>
-                  <span className="font-semibold">{formatPrice(calculateTotal())}</span>
+                  <span className="text-gray-600">Giá vé ({selectedSeats.length} ghế)</span>
+                  <span className="font-semibold">{formatPrice((schedule?.price || schedule?.basePrice || 0) * selectedSeats.length)}</span>
                 </div>
                 <div className="flex justify-between text-sm">
                   <span className="text-gray-600">Phí dịch vụ</span>
                   <span className="font-semibold">0đ</span>
                 </div>
-                <div className="flex justify-between text-sm text-green-600">
-                  <span>Giảm giá</span>
-                  <span className="font-semibold">-0đ</span>
-                </div>
+                {extras.filter(ex => ex.count > 0).map((ex, idx) => (
+                  <div key={idx} className="flex justify-between text-sm text-green-600">
+                    <span>{ex.name} x {ex.count}</span>
+                    <span className="font-semibold">+{formatPrice(ex.price * ex.count)}</span>
+                  </div>
+                ))}
               </div>
 
               <div className="border-t pt-4 mb-6">

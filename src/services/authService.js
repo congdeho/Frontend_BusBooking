@@ -12,13 +12,15 @@ export const login = async (email, password) => {
     // Response shape may be { token, user } or { token, fullName, role }
     if (data.token) {
       localStorage.setItem('authToken', data.token);
+      // Ưu tiên lấy user object nếu có, nếu không build từ các trường trả về
       if (data.user) {
         localStorage.setItem('user', JSON.stringify(data.user));
       } else {
-        // build a minimal user object from returned fields
+        // build a minimal user object from returned fields, bao gồm phone
         const user = {
           fullName: data.fullName || '',
           email: email,
+          phone: data.phone || '',
           role: data.role || 'CUSTOMER',
         };
         localStorage.setItem('user', JSON.stringify(user));
@@ -47,6 +49,7 @@ export const register = async (userData) => {
         const user = {
           fullName: data.fullName || userData.fullName || userData.name || '',
           email: data.email || userData.email || '',
+          phone: data.phone || userData.phone || '',
           role: data.role || 'CUSTOMER',
         };
         localStorage.setItem('user', JSON.stringify(user));

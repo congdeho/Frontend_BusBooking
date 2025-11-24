@@ -11,6 +11,7 @@ import SearchResults from './pages/SearchResults'
 import Booking from './pages/Booking'
 import Payment from './pages/Payment'
 import PaymentResult from './pages/PaymentResult'
+import BookingConfirm from './pages/BookingConfirm'
 import AdminLayout from './pages/admin/AdminLayout'
 import AdminUsers from './pages/admin/AdminUsers'
 import AdminBuses from './pages/admin/AdminBuses'
@@ -22,6 +23,8 @@ import AdminNotifications from './pages/admin/AdminNotifications'
 import AdminReports from './pages/admin/AdminReports'
 import SignInPage from './pages/SignInPage'
 import SignUpPage from './pages/SignUpPage'
+import RoutesPage from './pages/Routes'
+import Schedules from './pages/Schedules'
 
 function AppRoutes() {
   const location = useLocation()
@@ -35,9 +38,12 @@ function AppRoutes() {
           <Route path="/login" element={<SignInPage />} />
           <Route path="/register" element={<SignUpPage />} />
           <Route path="/search" element={<SearchResults />} />
-          <Route path="/booking/:busId" element={<Booking />} />
-          <Route path="/payment/:busId" element={<Payment />} />
+          <Route path="/booking" element={<Booking />} />
+          <Route path="/booking-confirm" element={<BookingConfirm />} />
+          <Route path="/payment" element={<Payment />} />
           <Route path="/payment-result" element={<PaymentResult />} />
+          <Route path="/routes" element={<RoutesPage />} />
+          <Route path="/schedules" element={<Schedules />} />
 
           {/* Admin routes */}
           <Route path="/admin" element={<AdminLayout />}>
