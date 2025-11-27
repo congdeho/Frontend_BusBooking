@@ -1,7 +1,9 @@
 import axios from 'axios';
 
-// Base URL for the API - Change this to your Spring Boot backend URL
-const API_BASE_URL = 'http://localhost:8080/api';
+// Base URL for the API.
+// In development we prefer a relative '/api' so the Vite dev server can proxy requests to the backend
+// (avoids browser CORS issues). In production set VITE_API_BASE to the real backend base URL.
+const API_BASE_URL = import.meta.env.VITE_API_BASE || '/api';
 
 // Create axios instance with default config
 const api = axios.create({

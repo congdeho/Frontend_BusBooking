@@ -36,7 +36,7 @@ export default function AdminBuses() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
-      if (editing) { await api.put(`/buses/${editing.bus_id}`, form); }
+      if (editing) { await api.put(`/buses/${editing.busId || editing.bus_id}`, form); }
       else { await api.post('/buses', form); }
       await fetchBuses();
     } catch (err) { console.error('Error saving bus:', err); alert('Lỗi lưu dữ liệu xe'); }
@@ -81,14 +81,14 @@ export default function AdminBuses() {
             ) : buses.length === 0 ? (
               <tr><td colSpan="5" className="p-6 text-center">Không có xe</td></tr>
             ) : buses.map(b => (
-              <tr key={b.bus_id} className="border-t">
+              <tr key={b.busId || b.bus_id} className="border-t">
                 <td className="p-3">{b.license_plate}</td>
                 <td className="p-3">{b.bus_type}</td>
                 <td className="p-3">{b.total_seats}</td>
                 <td className="p-3">{b.status}</td>
                 <td className="p-3 text-center">
                   <button onClick={() => openEdit(b)} className="mr-2 text-blue-600">Sửa</button>
-                  <button onClick={() => handleDelete(b.bus_id)} className="text-red-600">Xóa</button>
+                  <button onClick={() => handleDelete(b.busId || b.bus_id)} className="text-red-600">Xóa</button>
                 </td>
               </tr>
             ))}

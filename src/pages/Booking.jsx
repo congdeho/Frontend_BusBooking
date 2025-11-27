@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
+import { getDisplayedPrice, getOriginalPrice, formatVnd } from '../utils/pricing';
 import { useLocation, useNavigate } from 'react-router-dom';
 import SockJS from 'sockjs-client';
 import { Client as StompClient } from '@stomp/stompjs';
@@ -95,8 +96,10 @@ const Booking = () => {
     }
   };
 
-  // Tổng tiền
-  const totalPrice = (schedule?.price || schedule?.basePrice || 0) * selectedSeats.length;
+  // Use centralized pricing helpers so this page displays the same price as Schedules
+  const displayedPrice = getDisplayedPrice(schedule);
+  const originalPrice = getOriginalPrice(schedule);
+  const totalPrice = (Number(displayedPrice) || 0) * selectedSeats.length;
 
   // Sơ đồ ghế: giả sử 4 cột, chia hàng tự động
   let seatRows = [];
@@ -248,7 +251,7 @@ const Booking = () => {
             </div>
             <div className="mb-2 flex justify-between text-sm">
               <span>Giá vé:</span>
-              <span>{(schedule?.price || schedule?.basePrice)?.toLocaleString('vi-VN')} đ</span>
+              <span>{formatVnd(displayedPrice)}</span>
             </div>
             <div className="mb-2 flex justify-between text-sm">
               <span>Ghế đã chọn:</span>
@@ -265,7 +268,7 @@ const Booking = () => {
             <div className="border-t my-2"></div>
             <div className="mb-4 flex justify-between font-bold text-lg">
               <span>Tổng cộng:</span>
-              <span className="text-blue-600">{totalPrice.toLocaleString('vi-VN')} đ</span>
+              <span className="text-blue-600">{formatVnd(totalPrice)}</span>
             </div>
             {bookingError && (
               <div className="mb-2 text-red-600 text-sm">{bookingError}</div>

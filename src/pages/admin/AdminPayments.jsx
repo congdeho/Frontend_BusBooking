@@ -35,10 +35,10 @@ export default function AdminPayments() {
           </thead>
           <tbody>
             {loading ? (<tr><td colSpan="5" className="p-6 text-center">Đang tải...</td></tr>) : payments.length === 0 ? (<tr><td colSpan="5" className="p-6 text-center">Không có giao dịch</td></tr>) : payments.map(p => (
-              <tr key={p.payment_id} className="border-t">
-                <td className="p-3">{p.payment_id}</td>
-                <td className="p-3">{p.booking_id}</td>
-                <td className="p-3">{p.name}</td>
+              <tr key={p.paymentId || p.payment_id} className="border-t">
+                <td className="p-3">{p.paymentId || p.payment_id}</td>
+                <td className="p-3">{p.bookingId || p.booking_id}</td>
+                <td className="p-3">{p.payerName || p.name || p.userName}</td>
                 <td className="p-3">{p.amount?.toLocaleString?.() ?? p.amount} VND</td>
                 <td className="p-3">{p.status}</td>
               </tr>

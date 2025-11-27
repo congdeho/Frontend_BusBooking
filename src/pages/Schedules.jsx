@@ -1,17 +1,27 @@
 import React, { useEffect, useState } from 'react';
+import api from '../services/api';
+import { getBusImageFromSchedule } from '../utils/busImages'
 import { useLocation, useNavigate } from 'react-router-dom';
 import { FaMapMarkerAlt, FaCalendarAlt, FaSearch } from 'react-icons/fa';
 
 const Schedules = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const route = location.state?.route;
+  const incomingRoute = location.state?.route;
+  const incomingSearch = location.state?.searchData;
   // Lấy điểm đón/trả mặc định từ route nếu có
+  // Keep inputs visually showing route points but avoid applying them as filters
+  // on initial load (prevents accidental empty results). searchData.from/to
+  // start empty so the first fetch shows all schedules for the route.
   const [searchData, setSearchData] = useState({
-    from: route?.startPoint || '',
-    to: route?.endPoint || '',
+    from: '',
+    to: '',
     date: ''
   });
+  // If multiple routes match the free-text search, store them here and let user choose
+  const [resolvedRoutes, setResolvedRoutes] = useState(null);
+  // The route the user selected to view schedules for (or incomingRoute if provided)
+  const [selectedRoute, setSelectedRoute] = useState(incomingRoute || null);
   // Bộ lọc loại xe
   const [busTypeFilter, setBusTypeFilter] = useState('');
   // Bộ lọc sắp xếp
@@ -21,26 +31,84 @@ const Schedules = () => {
   const [schedules, setSchedules] = useState([]);
   const [loading, setLoading] = useState(true);
 
+  // Initialize searchData from incoming state if provided
   useEffect(() => {
-    if (!route?.routeId) return;
-    setLoading(true);
-    let url = `http://localhost:8080/api/schedules?routeId=${route.routeId}`;
-    if (searchData.date) {
-      url += `&date=${searchData.date}`;
+    if (incomingSearch) {
+      setSearchData(prev => ({ ...prev, ...incomingSearch }));
+    } else if (incomingRoute) {
+      // prefill from/to if route provided
+      setSearchData(prev => ({ ...prev, from: incomingRoute.startPoint || '', to: incomingRoute.endPoint || '' }));
     }
-    fetch(url, {
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json'
-      }
-    })
-      .then(res => res.json())
-      .then(data => {
-        setAllSchedules(data);
+  }, [incomingSearch, incomingRoute]);
+
+  // Fetch schedules for a given route (exposed so UI can call it when user selects a route)
+  const fetchForRoute = async (r) => {
+    if (!r || !r.routeId) return;
+    setSelectedRoute(r);
+    setLoading(true);
+    try {
+      const params = { routeId: r.routeId };
+      if (searchData.date) params.date = searchData.date;
+      const res = await api.get('/schedules', { params });
+      setAllSchedules(res.data || []);
+    } catch (err) {
+      console.error('Error fetching schedules for route:', err);
+      setAllSchedules([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    // If we have an explicit route object from navigation, use it immediately
+    if (incomingRoute && incomingRoute.routeId) {
+      fetchForRoute(incomingRoute);
+      return;
+    }
+
+    // If searchData contains routeId, use it
+    if (searchData.routeId) {
+      fetchForRoute({ routeId: searchData.routeId });
+      return;
+    }
+
+    // Otherwise, if user provided from/to (text), try to resolve a route via /routes endpoint
+    const tryResolveRouteAndFetch = async () => {
+      if (searchData.from.trim() === '' && searchData.to.trim() === '') return;
+      setLoading(true);
+      try {
+        const params = {};
+        if (searchData.from) params.startPoint = searchData.from;
+        if (searchData.to) params.endPoint = searchData.to;
+        // backend: GET /api/routes may support query params; try to fetch matching routes
+        const rres = await api.get('/routes', { params });
+        const found = rres.data || [];
+        if (found.length === 1) {
+          // single match -> fetch schedules
+          await fetchForRoute(found[0]);
+        } else if (found.length > 1) {
+          // multiple matches -> show selection UI and do not fetch schedules yet
+          setResolvedRoutes(found);
+          setAllSchedules([]);
+        } else {
+          setAllSchedules([]);
+        }
+      } catch (err) {
+        console.error('Error resolving route from searchData', err);
+        setAllSchedules([]);
+      } finally {
         setLoading(false);
-      })
-      .catch(() => setLoading(false));
-  }, [route, searchData.date]);
+      }
+    };
+
+    tryResolveRouteAndFetch();
+  }, [incomingRoute, searchData.date, searchData.from, searchData.to, searchData.routeId]);
+
+  // Called when user explicitly selects a route from the resolvedRoutes list
+  const selectRoute = async (r) => {
+    setResolvedRoutes(null);
+    await fetchForRoute(r);
+  };
 
   // Lọc và sắp xếp
   useEffect(() => {
@@ -50,17 +118,23 @@ const Schedules = () => {
 
     // Nếu không có departureStation/arrivalStation, fallback sang startPoint/endPoint
     if (searchData.from.trim() !== '') {
+      const needleFrom = searchData.from.trim().toLowerCase();
       filtered = filtered.filter(sch => {
-        const dep = sch.departureStation || sch.startPoint;
-        const match = dep?.toLowerCase().includes(searchData.from.trim().toLowerCase());
+        // Prefer schedule-specific station, fallback to route's startPoint when available
+        const dep = (sch.departureStation || sch.startPoint || (selectedRoute && selectedRoute.startPoint) || '');
+        const hay = String(dep).toLowerCase();
+        const match = hay.includes(needleFrom);
         console.log('Check departure:', dep, 'match:', match);
         return match;
       });
     }
     if (searchData.to.trim() !== '') {
+      const needleTo = searchData.to.trim().toLowerCase();
       filtered = filtered.filter(sch => {
-        const arr = sch.arrivalStation || sch.endPoint;
-        const match = arr?.toLowerCase().includes(searchData.to.trim().toLowerCase());
+        // Prefer schedule-specific station, fallback to route's endPoint when available
+        const arr = (sch.arrivalStation || sch.endPoint || (selectedRoute && selectedRoute.endPoint) || '');
+        const hay = String(arr).toLowerCase();
+        const match = hay.includes(needleTo);
         console.log('Check arrival:', arr, 'match:', match);
         return match;
       });
@@ -70,15 +144,27 @@ const Schedules = () => {
         sch.busType?.toLowerCase().includes(busTypeFilter.toLowerCase())
       );
     }
+    // Helper: get canonical price to use for display/sorting
+    const getPriceValue = (sch) => {
+      // Prefer backend computed fields
+      if (typeof sch.computedPrice === 'number') return sch.computedPrice;
+      if (sch.priceBreakdown && typeof sch.priceBreakdown.finalPrice === 'number') return sch.priceBreakdown.finalPrice;
+      // fallback to older fields
+      if (typeof sch.price === 'number') return sch.price;
+      if (typeof sch.basePrice === 'number') return sch.basePrice;
+      if (selectedRoute && typeof selectedRoute.basePrice === 'number') return selectedRoute.basePrice;
+      return 0;
+    };
+
     // Sắp xếp
     if (sortOption === 'earliest') {
       filtered = [...filtered].sort((a, b) => new Date(a.departureTime) - new Date(b.departureTime));
     } else if (sortOption === 'latest') {
       filtered = [...filtered].sort((a, b) => new Date(b.departureTime) - new Date(a.departureTime));
     } else if (sortOption === 'priceAsc') {
-      filtered = [...filtered].sort((a, b) => (a.price || 0) - (b.price || 0));
+      filtered = [...filtered].sort((a, b) => getPriceValue(a) - getPriceValue(b));
     } else if (sortOption === 'priceDesc') {
-      filtered = [...filtered].sort((a, b) => (b.price || 0) - (a.price || 0));
+      filtered = [...filtered].sort((a, b) => getPriceValue(b) - getPriceValue(a));
     }
     console.log('Filtered schedules:', filtered);
     setSchedules(filtered);
@@ -95,20 +181,19 @@ const Schedules = () => {
   const handleSearch = (e) => {
     e.preventDefault();
     // Khi submit, fetch lại dữ liệu với các tham số tìm kiếm mới
-    if (!route?.routeId) return;
     setLoading(true);
-    let url = `http://localhost:8080/api/schedules?routeId=${route.routeId}`;
-    if (searchData.date) {
-      url += `&date=${searchData.date}`;
+    // prefer incomingRoute if present, otherwise try to use searchData.routeId
+    const rid = incomingRoute?.routeId || searchData.routeId;
+    if (!rid) {
+      // try resolving route first via /routes
+      setLoading(false);
+      return;
     }
-    fetch(url, {
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json'
-      }
-    })
-      .then(res => res.json())
-      .then(data => {
+    const params = { routeId: rid };
+    if (searchData.date) params.date = searchData.date;
+    api.get('/schedules', { params })
+      .then(res => {
+        const data = res.data || [];
         // Lọc theo điểm đón và điểm trả ngay sau khi fetch
         let filtered = data;
         if (searchData.from.trim() !== '') {
@@ -131,9 +216,7 @@ const Schedules = () => {
   // Lấy danh sách loại xe duy nhất cho bộ lọc
   const busTypes = Array.from(new Set(allSchedules.map(sch => sch.busType).filter(Boolean)));
 
-  if (!route) {
-    return <div className="text-center py-16">Không tìm thấy thông tin tuyến đường.</div>;
-  }
+  // no explicit early return; page supports searching by from/to or using incomingRoute
 
   return (
     <div className="container mx-auto px-4 py-8">
@@ -148,7 +231,7 @@ const Schedules = () => {
               <input
                 type="text"
                 name="from"
-                value={searchData.from}
+                value={searchData.from || incomingRoute?.startPoint || ''}
                 onChange={handleInputChange}
                 placeholder="Nhập điểm đón"
                 className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent text-gray-700"
@@ -163,7 +246,7 @@ const Schedules = () => {
               <input
                 type="text"
                 name="to"
-                value={searchData.to}
+                value={searchData.to || incomingRoute?.endPoint || ''}
                 onChange={handleInputChange}
                 placeholder="Nhập điểm trả"
                 className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent text-gray-700"
@@ -280,11 +363,45 @@ const Schedules = () => {
         {/* Danh sách chuyến xe */}
         <main className="flex-1">
           <div className="mb-8">
-            <h2 className="text-2xl font-bold mb-2">
-              {route.startPoint} → {route.endPoint}
+              <h2 className="text-2xl font-bold mb-2">
+              {(selectedRoute?.startPoint || incomingRoute?.startPoint || searchData.from) } → {(selectedRoute?.endPoint || incomingRoute?.endPoint || searchData.to)}
             </h2>
             <p className="text-gray-600">Danh sách chuyến xe</p>
           </div>
+
+          {/* If multiple candidate routes were found, let the user pick which one */}
+          {resolvedRoutes && resolvedRoutes.length > 0 && (
+            <div className="mb-6">
+              <h3 className="text-lg font-semibold mb-3">Chọn tuyến phù hợp</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {resolvedRoutes.map(r => (
+                  <div key={r.routeId} className="bg-white rounded-lg shadow p-4 flex items-center justify-between">
+                    <div>
+                      <div className="font-semibold">{r.startPoint} → {r.endPoint}</div>
+                      <div className="text-sm text-gray-500">
+                        {r.distanceKm ? `${r.distanceKm} km` : ''} {r.basePrice ? `- ${Number(r.basePrice).toLocaleString('vi-VN')}đ` : ''}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        className="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded"
+                        onClick={() => selectRoute(r)}
+                      >
+                        Chọn tuyến
+                      </button>
+                      <button
+                        className="bg-white border px-4 py-2 rounded"
+                        onClick={() => setResolvedRoutes(null)}
+                      >
+                        Hủy
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {loading ? (
             <div className="text-center text-gray-500">Đang tải chuyến xe...</div>
           ) : schedules.length === 0 ? (
@@ -303,10 +420,12 @@ const Schedules = () => {
                   {/* Ảnh xe (nếu có) */}
                   <div className="flex-shrink-0 w-full md:w-40 flex items-center justify-center mb-4 md:mb-0">
                     <img
-                      src={sch.busImage || '/bus-default.jpg'}
-                      alt="bus"
+                      src={getBusImageFromSchedule(sch)}
+                      alt={`${sch.busName || 'Xe'} - ảnh`
+                      }
                       className="w-32 h-20 object-cover rounded-lg border"
-                      onError={e => { e.target.src = '/bus-default.jpg'; }}
+                      loading="lazy"
+                      onError={e => { e.target.onerror = null; e.target.src = '/bus-default.jpg'; }}
                     />
                   </div>
                   {/* Thông tin chuyến */}
@@ -323,18 +442,9 @@ const Schedules = () => {
                         </div>
                         <div className="text-gray-500 text-sm mb-2">{sch.busType || ''} {sch.totalSeats ? `- ${sch.totalSeats} chỗ` : ''}</div>
                       </div>
-                      {/* Giá vé */}
+                      {/* Giá vé sẽ hiển thị ở cạnh phải, phía trên nút chọn chuyến */}
                       <div className="text-right md:text-left mt-2 md:mt-0">
-                        <div className="text-xs text-gray-400 line-through">
-                          {sch.originalPrice && sch.originalPrice > sch.price
-                            ? sch.originalPrice.toLocaleString('vi-VN') + 'đ'
-                            : ''}
-                        </div>
-                        <div className="text-xl font-bold text-red-500">
-                          {sch.price
-                            ? `Từ ${sch.price.toLocaleString('vi-VN')}đ`
-                            : (route.basePrice ? `Từ ${route.basePrice.toLocaleString('vi-VN')}đ` : '')}
-                        </div>
+                        {/* kept empty - price rendered next to button for better layout */}
                       </div>
                     </div>
                     {/* Giờ đi - đến */}
@@ -365,13 +475,13 @@ const Schedules = () => {
                           : ''}
                       </span>
                     </div>
-                    {/* Điểm đón/trả */}
+                    {/* Ngày đi (thay thế điểm đón/trả) */}
                     <div className="flex flex-wrap gap-2 text-xs text-gray-600 mb-2">
                       <span>
-                        <span className="font-semibold">Điểm đón:</span> {sch.departureStation || '---'}
-                      </span>
-                      <span>
-                        <span className="font-semibold">Điểm trả:</span> {sch.arrivalStation || '---'}
+                        <span className="font-semibold">Ngày đi:</span>{' '}
+                        {sch.departureTime
+                          ? new Date(sch.departureTime).toLocaleDateString('vi-VN')
+                          : (searchData.date || '---')}
                       </span>
                     </div>
                     {/* Số ghế trống */}
@@ -391,9 +501,33 @@ const Schedules = () => {
                   </div>
                   {/* Nút chọn chuyến */}
                   <div className="flex flex-col items-end mt-4 md:mt-0 md:ml-6">
-                    
+                    {/* Price shown above the action button */}
+                    <div className="text-right mb-6 md:mb-8">
+                      {(() => {
+                        const displayedPrice = (typeof sch.computedPrice === 'number')
+                          ? sch.computedPrice
+                          : (sch.priceBreakdown && typeof sch.priceBreakdown.finalPrice === 'number')
+                            ? sch.priceBreakdown.finalPrice
+                            : (typeof sch.price === 'number' ? sch.price : (typeof sch.basePrice === 'number' ? sch.basePrice : (selectedRoute && selectedRoute.basePrice ? selectedRoute.basePrice : 0)));
+
+                        const originalPrice = sch.originalPrice ?? (sch.priceBreakdown && typeof sch.priceBreakdown.afterType === 'number' ? sch.priceBreakdown.afterType : null);
+
+                        return (
+                          <>
+                            <div className="text-xs text-gray-400 line-through">
+                              {originalPrice && originalPrice > displayedPrice
+                                ? originalPrice.toLocaleString('vi-VN') + 'đ'
+                                : ''}
+                            </div>
+                            <div className="text-xl font-bold text-red-500">
+                              {displayedPrice ? `Từ ${displayedPrice.toLocaleString('vi-VN')}đ` : ''}
+                            </div>
+                          </>
+                        );
+                      })()}
+                    </div>
                     <button
-                      className="bg-yellow-400 hover:bg-yellow-500 text-white font-semibold px-6 py-2 rounded-lg shadow transition"
+                      className="bg-yellow-400 hover:bg-yellow-500 text-white font-semibold px-6 py-2 rounded-lg shadow transition mt-2 md:mt-0"
                       onClick={() => navigate('/booking', { state: { schedule: sch } })}
                     >
                       Chọn chuyến

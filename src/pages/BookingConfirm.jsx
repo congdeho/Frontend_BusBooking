@@ -1,5 +1,7 @@
 import React from 'react';
+import { getDisplayedPrice, getOriginalPrice, formatVnd } from '../utils/pricing';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { updateProfile } from '../services/authService';
 
 const BookingConfirm = () => {
 
@@ -26,6 +28,9 @@ const BookingConfirm = () => {
   const [name, setName] = React.useState(contact.name || user.fullName || '');
   const [phone, setPhone] = React.useState(contact.phone || user.phone || '');
   const [email, setEmail] = React.useState(contact.email || user.email || '');
+  const [errors, setErrors] = React.useState({});
+  const [showConfirm, setShowConfirm] = React.useState(false);
+  const [savingProfile, setSavingProfile] = React.useState(false);
 
   // Nếu thiếu dữ liệu, hiển thị thông báo và nút về trang chủ
   if (!schedule || selectedSeats.length === 0) {
@@ -44,16 +49,49 @@ const BookingConfirm = () => {
     );
   }
 
+  const validate = () => {
+    const e = {};
+    if (!name || name.trim().length < 2) e.name = 'Vui lòng nhập tên hợp lệ';
+    if (!phone || phone.trim().length < 7) e.phone = 'Vui lòng nhập số điện thoại';
+    // simple email regex
+    const emailRx = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+    if (!email || !emailRx.test(email)) e.email = 'Vui lòng nhập email hợp lệ';
+    setErrors(e);
+    return Object.keys(e).length === 0;
+  }
+
   const handleContinue = () => {
-    // Chuyển sang trang thanh toán, truyền đầy đủ thông tin
-    navigate('/payment', {
-      state: {
-        schedule,
-        selectedSeats,
-        contact: { name, phone, email },
-        extras
+    // validate inputs first
+    if (!validate()) return;
+    // show confirmation modal
+    setShowConfirm(true);
+  };
+
+  const handleConfirm = async () => {
+    // If user is logged in, update profile on backend
+    setSavingProfile(true);
+    try {
+      if (user && user.userId) {
+        const payload = { fullName: name, phone: phone, email };
+        await updateProfile(payload);
       }
-    });
+      // proceed to payment
+      navigate('/payment', {
+        state: {
+          schedule,
+          selectedSeats,
+          contact: { name, phone, email },
+          extras
+        }
+      });
+    } catch (err) {
+      console.error('Error saving profile before checkout', err);
+      // show error to user
+      setErrors(prev => ({ ...prev, submit: err?.response?.data?.message || err?.message || 'Lỗi khi lưu thông tin' }));
+    } finally {
+      setSavingProfile(false);
+      setShowConfirm(false);
+    }
   };
 
   return (
@@ -69,15 +107,19 @@ const BookingConfirm = () => {
                 <div>
                   <label className="text-sm font-medium text-gray-700">Tên người đi *</label>
                   <input type="text" value={name} onChange={e => setName(e.target.value)} className="w-full mt-1 px-4 py-2 border rounded-lg bg-white" required />
+                  {errors.name && <div className="text-xs text-red-600 mt-1">{errors.name}</div>}
                 </div>
                 <div>
                   <label className="text-sm font-medium text-gray-700">Số điện thoại *</label>
                   <input type="text" value={phone} onChange={e => setPhone(e.target.value)} className="w-full mt-1 px-4 py-2 border rounded-lg bg-white" required />
+                  {errors.phone && <div className="text-xs text-red-600 mt-1">{errors.phone}</div>}
                 </div>
                 <div>
                   <label className="text-sm font-medium text-gray-700">Email *</label>
                   <input type="email" value={email} onChange={e => setEmail(e.target.value)} className="w-full mt-1 px-4 py-2 border rounded-lg bg-white" required />
+                  {errors.email && <div className="text-xs text-red-600 mt-1">{errors.email}</div>}
                 </div>
+                {errors.submit && <div className="text-sm text-red-600 mt-2">{errors.submit}</div>}
                 <div className="mt-3 bg-green-50 border border-green-200 text-green-700 px-4 py-2 rounded">
                   Thông tin đơn hàng sẽ được gửi đến số điện thoại và email bạn cung cấp.
                 </div>
@@ -117,7 +159,7 @@ const BookingConfirm = () => {
             <div className="bg-white rounded-lg shadow-md p-6 mb-4">
               <div className="flex justify-between items-center mb-2">
                 <span className="font-semibold">Tạm tính</span>
-                <span className="text-xl font-bold text-primary-600">{((schedule?.price || schedule?.basePrice || 0) * selectedSeats.length).toLocaleString('vi-VN')}đ</span>
+                <span className="text-xl font-bold text-primary-600">{formatVnd(getDisplayedPrice(schedule) * selectedSeats.length)}</span>
               </div>
             </div>
             <button
@@ -131,6 +173,36 @@ const BookingConfirm = () => {
             </div>
           </div>
         </div>
+        {/* Confirmation Modal */}
+        {showConfirm && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center">
+            <div className="absolute inset-0 bg-black opacity-40" onClick={() => setShowConfirm(false)} />
+            <div className="bg-white rounded-lg shadow-lg z-10 w-full max-w-md p-6">
+              <h3 className="text-lg font-semibold mb-3">Xác nhận thông tin liên hệ</h3>
+              <div className="text-sm text-gray-700 mb-4">
+                Vui lòng xác nhận thông tin liên hệ của bạn trước khi tiếp tục thanh toán.
+              </div>
+              <div className="mb-3">
+                <div className="text-xs text-gray-500">Tên</div>
+                <div className="font-medium">{name}</div>
+              </div>
+              <div className="mb-3">
+                <div className="text-xs text-gray-500">Số điện thoại</div>
+                <div className="font-medium">{phone}</div>
+              </div>
+              <div className="mb-4">
+                <div className="text-xs text-gray-500">Email</div>
+                <div className="font-medium">{email}</div>
+              </div>
+              <div className="flex gap-3 justify-end">
+                <button type="button" onClick={() => setShowConfirm(false)} className="px-4 py-2 rounded border">Quay lại</button>
+                <button type="button" onClick={handleConfirm} disabled={savingProfile} className={`px-4 py-2 rounded bg-primary-600 text-white ${savingProfile ? 'opacity-60' : ''}`}>
+                  {savingProfile ? 'Đang lưu...' : 'Xác nhận và tiếp tục'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

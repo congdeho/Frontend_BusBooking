@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FaMapMarkerAlt, FaCalendarAlt, FaSearch, FaBus } from 'react-icons/fa';
+import DatePicker from '../components/DatePicker/DatePicker';
 
 const Home = () => {
   const navigate = useNavigate();
@@ -44,7 +45,13 @@ const Home = () => {
       route.startPoint.toLowerCase().includes(searchData.from.trim().toLowerCase()) &&
       route.endPoint.toLowerCase().includes(searchData.to.trim().toLowerCase())
     );
-    navigate('/routes', { state: { searchResults: filteredRoutes, searchData } });
+    if (filteredRoutes.length === 0) {
+      alert('Không tìm thấy tuyến phù hợp');
+      return;
+    }
+    // Nếu có ít nhất 1 tuyến phù hợp, chuyển tới trang schedules với chỉ searchData.
+    // Schedules sẽ tự động resolve routes; nếu có nhiều tuyến khớp, nó sẽ hiển thị giao diện chọn tuyến.
+    navigate('/schedules', { state: { searchData } });
   };
 
   // Lấy 2 tuyến đầu làm phổ biến
@@ -107,21 +114,12 @@ const Home = () => {
                 </div>
 
                 {/* Date */}
-                <div className="relative">
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Ngày đi
-                  </label>
-                  <div className="relative">
-                    <FaCalendarAlt className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
-                    <input
-                      type="date"
-                      name="date"
-                      value={searchData.date}
-                      onChange={handleInputChange}
-                      className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent text-gray-700"
-                      required
-                    />
-                  </div>
+                <div>
+                  <DatePicker
+                    value={searchData.date}
+                    onChange={(newVal) => setSearchData(prev => ({ ...prev, date: newVal }))}
+                    minDate={new Date()}
+                  />
                 </div>
               </div>
 
@@ -150,7 +148,7 @@ const Home = () => {
               <div
                 key={route.routeId || index}
                 className="bg-white rounded-lg shadow-md hover:shadow-xl transition duration-300 p-6 cursor-pointer"
-                onClick={() => navigate(`/routes`, { state: { searchResults: [route], searchData: { from: route.startPoint, to: route.endPoint } } })}
+                onClick={() => navigate(`/schedules`, { state: { route, searchData: { from: route.startPoint, to: route.endPoint, date: new Date().toISOString().slice(0,10) } } })}
               >
                 <div className="flex items-center justify-between mb-4">
                   <FaBus className="text-primary-600 text-2xl" />

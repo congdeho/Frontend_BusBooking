@@ -1,5 +1,8 @@
 // Centralized Google Identity Services initialization
 // Provides resilient initialization and diagnostic logging to avoid 'Missing required parameter: client_id'.
+import axios from 'axios'
+
+const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8080'
 
 let initialized = false;
 let initializing = false;
@@ -128,4 +131,36 @@ export function renderGoogleButton(mountId, options = {}) {
 
 export function getGoogleRenderState() {
   return { renderAttempted };
+}
+
+// Process a raw Google credential response: post idToken to backend, save token/user, set axios header
+export async function processGoogleCredential(response, { onSuccess, onError } = {}) {
+  try {
+    const idToken = response?.credential
+    if (!idToken) {
+      throw new Error('Missing idToken in Google response')
+    }
+    const res = await axios.post(`${API_BASE}/api/auth/google`, { idToken })
+    const { token, user } = res.data
+    localStorage.setItem('authToken', token)
+    localStorage.setItem('user', JSON.stringify(user))
+    axios.defaults.headers['Authorization'] = `Bearer ${token}`
+    if (onSuccess) onSuccess && onSuccess(user)
+    window.dispatchEvent(new Event('authChanged'))
+    return { ok: true, user }
+  } catch (err) {
+    const msg = err?.response?.data?.error || err?.message || 'Đăng nhập Google thất bại'
+    if (onError) onError(msg)
+    console.error('[GIS] processGoogleCredential error:', msg)
+    return { ok: false, error: msg }
+  }
+}
+
+// Convenience login function that initializes and prompts the Google One Tap/Button flow
+export async function loginWithGoogle({ onSuccess, onError } = {}) {
+  const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID
+  // callback will call the shared processor
+  const callback = (response) => processGoogleCredential(response, { onSuccess, onError })
+  await ensureGoogleInitialized(clientId, callback)
+  promptGoogle()
 }

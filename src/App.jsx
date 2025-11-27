@@ -21,10 +21,13 @@ import AdminBookings from './pages/admin/AdminBookings'
 import AdminPayments from './pages/admin/AdminPayments'
 import AdminNotifications from './pages/admin/AdminNotifications'
 import AdminReports from './pages/admin/AdminReports'
+import AdminLogin from './pages/admin/AdminLogin'
 import SignInPage from './pages/SignInPage'
 import SignUpPage from './pages/SignUpPage'
 import RoutesPage from './pages/Routes'
 import Schedules from './pages/Schedules'
+import MyBookings from './pages/MyBookings'
+import UserInfo from './pages/UserInfo'
 
 function AppRoutes() {
   const location = useLocation()
@@ -42,6 +45,11 @@ function AppRoutes() {
           <Route path="/booking-confirm" element={<BookingConfirm />} />
           <Route path="/payment" element={<Payment />} />
           <Route path="/payment-result" element={<PaymentResult />} />
+          <Route path="/my-bookings" element={<MyBookings />} />
+          <Route path="/profile" element={<UserInfo />} />
+          <Route path="/admin/login" element={<AdminLogin />} />
+          {/* support variant URL '/payment/result' returned by some payment gateways */}
+          <Route path="/payment/result" element={<PaymentResult />} />
           <Route path="/routes" element={<RoutesPage />} />
           <Route path="/schedules" element={<Schedules />} />
 

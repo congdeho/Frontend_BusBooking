@@ -100,7 +100,7 @@ const SignInPage = () => {
 
       <div className="mt-4">
         <p className="mb-4 text-xs font-normal text-center lg:text-sm lg:mb-6 text-text2">Hoặc</p>
-        <ButtonGoogle text="Tiếp tục với Google" />
+  <ButtonGoogle text="Tiếp tục với Google" onLoginSuccess={() => navigate('/')} />
       </div>
 
       <p className="mt-4 mb-6 text-xs font-normal text-center lg:mb-8 lg:text-sm text-text3">

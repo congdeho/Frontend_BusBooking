@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { FaBus, FaUser, FaPhone, FaEnvelope, FaClock, FaMapMarkerAlt } from 'react-icons/fa';
-import { createBooking } from '../services/bookingService';
+import { createBooking, addSeatsToBooking } from '../services/bookingService';
+import { createCheckout } from '../services/paymentService';
+import { getDisplayedPrice, formatVnd } from '../utils/pricing';
 
 const Payment = () => {
   const location = useLocation();
@@ -39,12 +41,12 @@ const Payment = () => {
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   };
 
-  const formatPrice = (price) => {
-    return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(price);
-  };
+  // Keep formatPrice for legacy, but prefer formatVnd from pricing util for consistency
+  const formatPrice = (price) => formatVnd(price);
 
   const calculateTotal = () => {
-    const seatPrice = (schedule?.price || schedule?.basePrice || 0) * selectedSeats.length;
+    const seatUnit = getDisplayedPrice(schedule);
+    const seatPrice = (Number(seatUnit) || 0) * selectedSeats.length;
     const extrasPrice = extras.reduce((sum, ex) => sum + (ex.price * (ex.count || 0)), 0);
     return seatPrice + extrasPrice;
   };
@@ -53,32 +55,62 @@ const Payment = () => {
     setLoading(true);
     setError('');
     setSuccess('');
-    // Giả lập thanh toán thành công
-    setTimeout(async () => {
-      // Gọi API đặt vé lên backend
-      try {
-        const bookingData = {
-          scheduleId: schedule.scheduleId,
-          passengers: selectedSeats.map(seat => ({
-            fullName: contact.name,
-            phone: contact.phone,
-            email: contact.email,
-            seatNumber: seat.seatNumber,
-            price: schedule.price || schedule.basePrice || 0
-          })),
-          paymentMethod: paymentMethod.toUpperCase(),
-          extras: extras.filter(ex => ex.count > 0).map(ex => ({ name: ex.name, count: ex.count, price: ex.price })),
-        };
-        await createBooking(bookingData);
-        setSuccess('Thanh toán thành công! Vé đã được đặt.');
-        // Chuyển sang trang kết quả
-        navigate('/payment-result', { state: { bookingData } });
-      } catch (err) {
-        setError('Thanh toán thất bại. Vui lòng thử lại.');
-      } finally {
-        setLoading(false);
+
+    // 1) Validate input
+    if (!schedule || selectedSeats.length === 0) {
+      setError('Không có dữ liệu đặt vé. Vui lòng quay lại chọn chuyến và ghế.');
+      setLoading(false);
+      return;
+    }
+
+    try {
+      // Build booking payload according to backend contract
+      const userObj = (() => {
+        try { return JSON.parse(localStorage.getItem('user')) || {}; } catch { return {}; }
+      })();
+      const userId = userObj.userId || userObj.id || null;
+
+  // Use pricing util so unit price reflects vehicle type / promotions
+  const unitPrice = Number(getDisplayedPrice(schedule) || schedule?.price || schedule?.basePrice || 0);
+  const extrasPrice = (extras || []).reduce((s, ex) => s + (Number(ex.price || 0) * (ex.count || 0)), 0);
+  const totalAmount = unitPrice * selectedSeats.length + extrasPrice;
+  const discountAmount = 0; // adjust if you have promo logic
+  const finalAmount = totalAmount - discountAmount;
+
+  console.debug('[DEBUG] booking amounts:', { unitPrice, extrasPrice, totalAmount, discountAmount, finalAmount });
+
+      const bookingPayload = {
+        user: { userId },
+        schedule: { scheduleId: schedule.scheduleId || schedule.id },
+        totalAmount,
+        discountAmount,
+        finalAmount
+      };
+
+      // 2) Create booking (PENDING)
+      const bookingResp = await createBooking(bookingPayload);
+      const bookingId = bookingResp?.bookingId || bookingResp?.id || bookingResp?.bookingId;
+      if (!bookingId) throw new Error('Không nhận được bookingId từ backend');
+
+      // 3) Add selected seats to booking
+      const seatIds = selectedSeats.map(s => s.seatId || s.id).filter(Boolean);
+      if (seatIds.length > 0) {
+        await addSeatsToBooking(bookingId, seatIds);
       }
-    }, 2000);
+
+      // 4) Get checkout url
+      const checkoutResp = await createCheckout(bookingId);
+      const paymentUrl = checkoutResp?.paymentUrl;
+      if (!paymentUrl) throw new Error('Không nhận được paymentUrl từ backend');
+      console.log('Payment URL:', paymentUrl);
+      // Redirect user to VNPay
+      window.location.href = paymentUrl;
+    } catch (err) {
+      console.error('Payment flow error:', err);
+      setError(err?.response?.data?.message || err?.message || 'Lỗi trong quá trình thanh toán');
+    } finally {
+      setLoading(false);
+    }
   };
 
   if (!schedule || selectedSeats.length === 0) {
@@ -237,7 +269,7 @@ const Payment = () => {
               <div className="space-y-3 mb-4">
                 <div className="flex justify-between text-sm">
                   <span className="text-gray-600">Giá vé ({selectedSeats.length} ghế)</span>
-                  <span className="font-semibold">{formatPrice((schedule?.price || schedule?.basePrice || 0) * selectedSeats.length)}</span>
+                  <span className="font-semibold">{formatPrice(getDisplayedPrice(schedule) * selectedSeats.length)}</span>
                 </div>
                 <div className="flex justify-between text-sm">
                   <span className="text-gray-600">Phí dịch vụ</span>
