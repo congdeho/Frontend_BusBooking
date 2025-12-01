@@ -1,18 +1,19 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { getDisplayedPrice, getOriginalPrice, formatVnd } from '../utils/pricing';
 import { useLocation, useNavigate } from 'react-router-dom';
-import SockJS from 'sockjs-client';
-import { Client as StompClient } from '@stomp/stompjs';
+import { createStompClient, getHolderId, publishHold, publishRelease, publishBookedSeats, HOLD_TIMEOUT_MS } from '../services/websocketService';
 
 const SEAT_STATUS = {
   AVAILABLE: 'AVAILABLE',
   BOOKED: 'BOOKED',
-  SELECTED: 'SELECTED'
+  SELECTED: 'SELECTED',
+  HELD_BY_OTHER: 'HELD_BY_OTHER'
 };
 
-const seatColor = (status) => {
+const seatColor = (status, heldByMe) => {
   if (status === SEAT_STATUS.BOOKED) return 'bg-gray-400 text-white cursor-not-allowed';
-  if (status === SEAT_STATUS.SELECTED) return 'bg-blue-500 text-white';
+  if (heldByMe) return 'bg-blue-500 text-white';
+  if (status === SEAT_STATUS.HELD_BY_OTHER) return 'bg-gray-400 text-white cursor-not-allowed';
   return 'bg-gray-200 text-gray-800 hover:bg-blue-100 cursor-pointer';
 };
 
@@ -22,11 +23,17 @@ const Booking = () => {
   const schedule = location.state?.schedule; // truyền từ trang Schedules
   const [seats, setSeats] = useState([]);
   const [selectedSeats, setSelectedSeats] = useState([]);
+  const [localHolds, setLocalHolds] = useState({});
   const [loading, setLoading] = useState(true);
   const [bookingLoading, setBookingLoading] = useState(false);
   const [bookingError, setBookingError] = useState('');
   const [bookingSuccess, setBookingSuccess] = useState('');
   const ws = useRef(null);
+  const holderId = useRef(getHolderId());
+  const selectedSeatsRef = useRef([]);
+  useEffect(() => { selectedSeatsRef.current = selectedSeats; }, [selectedSeats]);
+  const localHoldsRef = useRef({});
+  useEffect(() => { localHoldsRef.current = localHolds; }, [localHolds]);
 
   // Lấy danh sách ghế
   useEffect(() => {
@@ -41,60 +48,113 @@ const Booking = () => {
       .catch(() => setLoading(false));
   }, [schedule]);
 
-  // Kết nối websocket khi vào trang
-  // Sử dụng STOMP/SockJS để kết nối WebSocket
+  // Kết nối websocket khi vào trang - sử dụng websocketService helper
   useEffect(() => {
     if (!schedule?.scheduleId) return;
-    const socket = new SockJS('http://localhost:8080/ws/seats');
-    const stompClient = StompClient ? new StompClient({
-      webSocketFactory: () => socket,
-      debug: (msg) => console.log('[STOMP]', msg),
-    }) : null;
-    if (stompClient) {
-      stompClient.onConnect = () => {
-        console.log('stomp connected');
-        stompClient.subscribe(`/topic/seats/${schedule.scheduleId}`, (msg) => {
-          const message = JSON.parse(msg.body);
-          console.log('Got seats update', message);
-          if (message.scheduleId === schedule.scheduleId && Array.isArray(message.seats)) {
-            setSeats(message.seats);
-          }
+    const token = localStorage.getItem('authToken') || null;
+    const client = createStompClient({
+      token,
+      onConnect: (c) => {
+        console.log('STOMP connected');
+        // subscribe to seat updates
+        const sub = c.subscribe(`/topic/seats/${schedule.scheduleId}`, (msg) => {
+          try {
+            const payload = JSON.parse(msg.body);
+            if (payload && Array.isArray(payload.seats)) {
+              setSeats(prev => {
+                // merge by seatId
+                const byId = {};
+                (prev || []).forEach(s => { byId[s.seatId] = s; });
+                payload.seats.forEach(s => { byId[s.seatId] = { ...byId[s.seatId], ...s }; });
+                return Object.values(byId);
+              });
+            }
+            if (payload && Array.isArray(payload.failedSeatIds) && payload.failedSeatIds.length > 0) {
+              setSelectedSeats(prev => prev.filter(s => !payload.failedSeatIds.includes(s.seatId)));
+              setLocalHolds(prev => {
+                const copy = { ...prev };
+                payload.failedSeatIds.forEach(id => delete copy[id]);
+                return copy;
+              });
+              alert(`Một số ghế không thể giữ: ${payload.failedSeatIds.join(', ')}`);
+            }
+          } catch (e) { console.error('Invalid seat update', e); }
         });
-        stompClient.publish({
-          destination: '/app/hold-seat',
-          body: JSON.stringify({ scheduleId: schedule.scheduleId, seatId: null }),
-          headers: {'content-type': 'application/json'}
+
+  // re-hold any seats we had selected (on reconnect)
+  (selectedSeatsRef.current || []).forEach(s => publishHold(c, schedule.scheduleId, s.seatId, holderId.current));
+        c._bookingSub = sub;
+      },
+      onDisconnect: () => console.warn('STOMP disconnected')
+    });
+
+    ws.current = client;
+
+    const onBeforeUnload = () => {
+      try {
+        const clientNow = ws.current;
+        Object.keys(localHolds || {}).forEach(seatId => {
+          publishRelease(clientNow, schedule.scheduleId, seatId, holderId.current);
         });
-        console.log('sent hold-seat', JSON.stringify({ scheduleId: schedule.scheduleId, seatId: null }));
-      };
-      stompClient.onStompError = frame => console.error('STOMP error', frame);
-      stompClient.activate();
-      ws.current = stompClient;
-    }
+      } catch (e) {}
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+
     return () => {
-      if (stompClient) stompClient.deactivate();
+      try {
+        const clientNow = ws.current;
+        Object.keys(localHolds || {}).forEach(seatId => {
+          publishRelease(clientNow, schedule.scheduleId, seatId, holderId.current);
+        });
+      } catch (e) {}
+      window.removeEventListener('beforeunload', onBeforeUnload);
+      try { if (ws.current) ws.current.deactivate(); } catch (e) {}
+      ws.current = null;
     };
   }, [schedule]);
 
   // Chọn/bỏ chọn ghế
   const handleSelectSeat = (seat) => {
     if (seat.status === 'BOOKED') return;
-    setSelectedSeats(prev =>
-      prev.some(s => s.seatId === seat.seatId)
-        ? prev.filter(s => s.seatId !== seat.seatId)
-        : [...prev, seat]
-    );
-    // Gửi thông báo giữ ghế qua websocket (STOMP)
-    if (ws.current && ws.current.publish) {
-      const payload = JSON.stringify({ scheduleId: schedule.scheduleId, seatId: seat.seatId });
-      ws.current.publish({
-        destination: '/app/hold-seat',
-        body: payload,
-        headers: { 'content-type': 'application/json' }
-      });
-      console.log('publish /app/hold-seat', payload);
+    const client = ws.current;
+    const isSelected = selectedSeats.some(s => s.seatId === seat.seatId);
+    if (!isSelected) {
+      // optimistic add
+      setSelectedSeats(prev => [...prev, seat]);
+      const expiresAt = Date.now() + HOLD_TIMEOUT_MS;
+      setLocalHolds(prev => ({ ...prev, [seat.seatId]: { expiresAt } }));
+      try { publishHold(client, schedule.scheduleId, seat.seatId, holderId.current); } catch (e) { console.error('hold publish failed', e); }
+    } else {
+      // unselect -> release
+      setSelectedSeats(prev => prev.filter(s => s.seatId !== seat.seatId));
+      setLocalHolds(prev => { const c = { ...prev }; delete c[seat.seatId]; return c; });
+      try { publishRelease(client, schedule.scheduleId, seat.seatId, holderId.current); } catch (e) { console.error(e); }
     }
   };
+
+  // local timer to expire client-side holds UI (mirror of server TTL)
+  useEffect(() => {
+    const t = setInterval(() => {
+      const now = Date.now();
+      let changed = false;
+      setLocalHolds(prev => {
+        const c = { ...prev };
+        Object.entries(prev).forEach(([seatId, info]) => {
+          if (info.expiresAt <= now) {
+            delete c[seatId];
+            setSelectedSeats(prevSel => prevSel.filter(s => Number(s.seatId) !== Number(seatId)));
+            changed = true;
+          }
+        });
+        return c;
+      });
+      if (changed) {
+        // optional notify user
+        // toast('Một số ghế đã hết thời gian giữ');
+      }
+    }, 1000);
+    return () => clearInterval(t);
+  }, []);
 
   // Use centralized pricing helpers so this page displays the same price as Schedules
   const displayedPrice = getDisplayedPrice(schedule);
@@ -124,16 +184,10 @@ const Booking = () => {
       return;
     }
 
-    // Gửi thông báo đặt ghế qua websocket cho các client khác
-    if (ws.current && ws.current.publish) {
-      const payload = JSON.stringify({ scheduleId: schedule.scheduleId, seatIds: selectedSeats.map(seat => seat.seatId) });
-      ws.current.publish({
-        destination: '/app/booked-seats',
-        body: payload,
-        headers: { 'content-type': 'application/json' }
-      });
-      console.log('publish /app/booked-seats', payload);
-    }
+    // Optionally publish booked-seats (frontend should still use REST for final persist)
+    try {
+      publishBookedSeats(ws.current, schedule.scheduleId, selectedSeats.map(seat => seat.seatId));
+    } catch (e) { console.warn('publishBookedSeats failed', e); }
 
     // Chuyển sang trang bookingConfirm, truyền thông tin chuyến xe và ghế đã chọn
     navigate('/booking-confirm', {
@@ -208,24 +262,28 @@ const Booking = () => {
                   {seatRows.map((row, idx) => (
                     <div key={idx} className="flex gap-2 justify-center">
                       {row.map(seat => {
-                        const isSelected = selectedSeats.some(s => s.seatId === seat.seatId);
-                        const status = seat.status === 'BOOKED'
-                          ? SEAT_STATUS.BOOKED
-                          : isSelected
-                            ? SEAT_STATUS.SELECTED
-                            : SEAT_STATUS.AVAILABLE;
-                        return (
-                          <button
-                            key={seat.seatId}
-                            className={`w-10 h-10 rounded border font-semibold ${seatColor(status)}`}
-                            disabled={seat.status === 'BOOKED'}
-                            onClick={() => handleSelectSeat(seat)}
-                            type="button"
-                          >
-                            {seat.seatNumber}
-                          </button>
-                        );
-                      })}
+                            const isSelected = selectedSeats.some(s => s.seatId === seat.seatId);
+                            const heldByMe = localHolds && localHolds[seat.seatId];
+                            // Determine visual status: BOOKED, HELD_BY_OTHER, SELECTED, or AVAILABLE
+                            let visualStatus = SEAT_STATUS.AVAILABLE;
+                            if (seat.status === 'BOOKED') visualStatus = SEAT_STATUS.BOOKED;
+                            else if (seat.status === 'HELD' && !heldByMe) visualStatus = SEAT_STATUS.HELD_BY_OTHER;
+                            else if (heldByMe || isSelected) visualStatus = SEAT_STATUS.SELECTED;
+
+                            const disabled = seat.status === 'BOOKED' || (seat.status === 'HELD' && !heldByMe);
+                            return (
+                              <button
+                                key={seat.seatId}
+                                className={`w-10 h-10 rounded border font-semibold ${seatColor(visualStatus, !!heldByMe)}`}
+                                disabled={disabled}
+                                onClick={() => handleSelectSeat(seat)}
+                                type="button"
+                                title={visualStatus === SEAT_STATUS.HELD_BY_OTHER ? 'Đang được giữ' : ''}
+                              >
+                                {seat.seatNumber}
+                              </button>
+                            );
+                          })}
                     </div>
                   ))}
                 </div>
