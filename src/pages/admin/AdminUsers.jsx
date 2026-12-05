@@ -7,7 +7,7 @@ export default function AdminUsers() {
   const [error, setError] = useState(null);
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState(null);
-  const [form, setForm] = useState({ name: '', email: '', role: 'USER' });
+  const [form, setForm] = useState({ fullName: '', email: '', role: 'CUSTOMER' });
 
   useEffect(() => {
     fetchUsers();
@@ -18,6 +18,7 @@ export default function AdminUsers() {
     setError(null);
     try {
       const res = await api.get('/users');
+      // backend returns array of users with fields: userId, fullName, email, role
       setUsers(res.data || []);
     } catch (err) {
       console.error('Error fetching users:', err.message);
@@ -28,13 +29,13 @@ export default function AdminUsers() {
 
   const openAdd = () => {
     setEditing(null);
-    setForm({ name: '', email: '', role: 'USER' });
+    setForm({ fullName: '', email: '', role: 'CUSTOMER' });
     setShowModal(true);
   };
 
   const openEdit = (u) => {
     setEditing(u);
-    setForm({ name: u.name, email: u.email, role: u.role });
+    setForm({ fullName: u.fullName, email: u.email, role: u.role });
     setShowModal(true);
   };
 
@@ -53,8 +54,9 @@ export default function AdminUsers() {
     e.preventDefault();
     try {
       if (editing) {
-        await api.put(`/users/${editing.id}`, form);
+        await api.put(`/users/${editing.userId}`, form);
       } else {
+        // POST /api/auth/register is used for public register, but admin can create via /api/users
         await api.post('/users', form);
       }
       await fetchUsers();
@@ -102,13 +104,13 @@ export default function AdminUsers() {
             ) : users.length === 0 ? (
               <tr><td colSpan="4" className="p-6 text-center">Không có người dùng</td></tr>
             ) : users.map(u => (
-              <tr key={u.id} className="border-t">
-                <td className="p-3">{u.name}</td>
+              <tr key={u.userId} className="border-t">
+                <td className="p-3">{u.fullName}</td>
                 <td className="p-3">{u.email}</td>
                 <td className="p-3">{u.role}</td>
                 <td className="p-3 text-center">
                   <button onClick={() => openEdit(u)} className="mr-2 text-blue-600">Sửa</button>
-                  <button onClick={() => handleDelete(u.id)} className="text-red-600">Xóa</button>
+                  <button onClick={() => handleDelete(u.userId)} className="text-red-600">Xóa</button>
                 </td>
               </tr>
             ))}

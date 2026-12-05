@@ -4,36 +4,57 @@ import {
   Route,
   useLocation,
 } from 'react-router-dom'
+import { lazy, Suspense } from 'react'
 import Header from './components/Header'
 import Footer from './components/Footer'
-import Home from './pages/Home'
-import SearchResults from './pages/SearchResults'
-import Booking from './pages/Booking'
-import Payment from './pages/Payment'
-import PaymentResult from './pages/PaymentResult'
-import BookingConfirm from './pages/BookingConfirm'
-import AdminLayout from './pages/admin/AdminLayout'
-import AdminUsers from './pages/admin/AdminUsers'
-import AdminBuses from './pages/admin/AdminBuses'
-import AdminPromotions from './pages/admin/AdminPromotions'
-import AdminRoutes from './pages/admin/AdminRoutes'
-import AdminBookings from './pages/admin/AdminBookings'
-import AdminPayments from './pages/admin/AdminPayments'
-import AdminNotifications from './pages/admin/AdminNotifications'
-import AdminReports from './pages/admin/AdminReports'
-import SignInPage from './pages/SignInPage'
-import SignUpPage from './pages/SignUpPage'
-import RoutesPage from './pages/Routes'
-import Schedules from './pages/Schedules'
+
+const Home = lazy(() => import('./pages/Home'))
+const SearchResults = lazy(() => import('./pages/SearchResults'))
+const Booking = lazy(() => import('./pages/Booking'))
+const Payment = lazy(() => import('./pages/Payment'))
+const PaymentResult = lazy(() => import('./pages/PaymentResult'))
+const BookingConfirm = lazy(() => import('./pages/BookingConfirm'))
+const AdminLayout = lazy(() => import('./pages/admin/AdminLayout'))
+const AdminUsers = lazy(() => import('./pages/admin/AdminUsers'))
+const AdminBuses = lazy(() => import('./pages/admin/AdminBuses'))
+const AdminPromotions = lazy(() => import('./pages/admin/AdminPromotions'))
+const AdminRoutes = lazy(() => import('./pages/admin/AdminRoutes'))
+const AdminBookings = lazy(() => import('./pages/admin/AdminBookings'))
+const AdminPayments = lazy(() => import('./pages/admin/AdminPayments'))
+const AdminNotifications = lazy(() => import('./pages/admin/AdminNotifications'))
+const AdminReports = lazy(() => import('./pages/admin/AdminReports'))
+const AdminLogin = lazy(() => import('./pages/admin/AdminLogin'))
+const SignInPage = lazy(() => import('./pages/SignInPage'))
+const SignUpPage = lazy(() => import('./pages/SignUpPage'))
+const RoutesPage = lazy(() => import('./pages/Routes'))
+const Schedules = lazy(() => import('./pages/Schedules'))
+const MyBookings = lazy(() => import('./pages/MyBookings'))
+const UserInfo = lazy(() => import('./pages/UserInfo'))
+
+function RouteLoader() {
+  return (
+    <div className="page-shell py-12" aria-label="Đang tải nội dung">
+      <div className="animate-pulse space-y-5">
+        <div className="h-8 w-56 rounded-lg bg-slate-200" />
+        <div className="h-40 rounded-2xl bg-slate-200" />
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="h-28 rounded-2xl bg-slate-200" />
+          <div className="h-28 rounded-2xl bg-slate-200" />
+        </div>
+      </div>
+    </div>
+  )
+}
 
 function AppRoutes() {
   const location = useLocation()
   const isAdmin = location.pathname.startsWith('/admin')
   return (
-    <div className="flex flex-col min-h-screen">
+    <div className="flex min-h-screen flex-col bg-slate-50">
       {!isAdmin && <Header />}
       <main className="flex-grow">
-        <Routes>
+        <Suspense fallback={<RouteLoader />}>
+          <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/login" element={<SignInPage />} />
           <Route path="/register" element={<SignUpPage />} />
@@ -42,6 +63,11 @@ function AppRoutes() {
           <Route path="/booking-confirm" element={<BookingConfirm />} />
           <Route path="/payment" element={<Payment />} />
           <Route path="/payment-result" element={<PaymentResult />} />
+          <Route path="/my-bookings" element={<MyBookings />} />
+          <Route path="/profile" element={<UserInfo />} />
+          <Route path="/admin/login" element={<AdminLogin />} />
+          {/* support variant URL '/payment/result' returned by some payment gateways */}
+          <Route path="/payment/result" element={<PaymentResult />} />
           <Route path="/routes" element={<RoutesPage />} />
           <Route path="/schedules" element={<Schedules />} />
 
@@ -56,7 +82,8 @@ function AppRoutes() {
             <Route path="notifications" element={<AdminNotifications />} />
             <Route path="reports" element={<AdminReports />} />
           </Route>
-        </Routes>
+          </Routes>
+        </Suspense>
       </main>
       {!isAdmin && <Footer />}
     </div>

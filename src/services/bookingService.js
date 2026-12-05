@@ -4,13 +4,24 @@ import api from './api';
  * Booking Service - Handle all booking-related API calls
  */
 
-// Create a new booking
-export const createBooking = async (bookingData) => {
+// Create a new booking (PENDING) - backend should respond with bookingId
+export const createBooking = async (bookingPayload) => {
   try {
-    const response = await api.post('/bookings', bookingData);
-    return response.data;
+    const response = await api.post('/bookings', bookingPayload);
+    return response.data; // expect { bookingId: 123, ... }
   } catch (error) {
     console.error('Error creating booking:', error);
+    throw error;
+  }
+};
+
+// Add seats to an existing booking
+export const addSeatsToBooking = async (bookingId, seatIds = []) => {
+  try {
+    const response = await api.post(`/bookings/${bookingId}/seats`, { seatIds });
+    return response.data;
+  } catch (error) {
+    console.error('Error adding seats to booking:', error);
     throw error;
   }
 };
@@ -22,6 +33,17 @@ export const getBookingById = async (bookingId) => {
     return response.data;
   } catch (error) {
     console.error('Error fetching booking:', error);
+    throw error;
+  }
+};
+
+// Get booking details (includes seats, tickets, payment, invoice, meta)
+export const getBookingDetails = async (bookingId) => {
+  try {
+    const response = await api.get(`/bookings/${bookingId}/details`);
+    return response.data;
+  } catch (error) {
+    console.error('Error fetching booking details:', error);
     throw error;
   }
 };
@@ -40,7 +62,7 @@ export const getUserBookings = async (userId) => {
 // Cancel a booking
 export const cancelBooking = async (bookingId) => {
   try {
-    const response = await api.put(`/bookings/${bookingId}/cancel`);
+    const response = await api.delete(`/bookings/${bookingId}`);
     return response.data;
   } catch (error) {
     console.error('Error cancelling booking:', error);
@@ -48,21 +70,11 @@ export const cancelBooking = async (bookingId) => {
   }
 };
 
-// Verify booking payment
-export const verifyPayment = async (bookingId, paymentData) => {
-  try {
-    const response = await api.post(`/bookings/${bookingId}/verify-payment`, paymentData);
-    return response.data;
-  } catch (error) {
-    console.error('Error verifying payment:', error);
-    throw error;
-  }
-};
-
 export default {
   createBooking,
+  addSeatsToBooking,
   getBookingById,
+  getBookingDetails,
   getUserBookings,
-  cancelBooking,
-  verifyPayment
+  cancelBooking
 };

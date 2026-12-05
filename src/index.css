@@ -2,19 +2,69 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Custom styles */
+html {
+  scroll-behavior: smooth;
+}
+
 body {
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
-    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
-    sans-serif;
+  min-width: 320px;
+  background: #f8fafc;
+  color: #0f172a;
+  font-family: Inter, 'Be Vietnam Pro', ui-sans-serif, system-ui, -apple-system,
+    BlinkMacSystemFont, 'Segoe UI', sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-code {
-  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
-    monospace;
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+  outline: 3px solid rgba(51, 143, 255, 0.28);
+  outline-offset: 2px;
+}
+
+@layer components {
+  .page-shell {
+    @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
+  }
+
+  .surface-card {
+    @apply rounded-2xl border border-slate-200/80 bg-white shadow-soft;
+  }
+
+  .btn-primary {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary-600 px-5 py-3 font-semibold text-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:bg-primary-700 hover:shadow-md disabled:pointer-events-none disabled:opacity-50;
+  }
+
+  .btn-accent {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-accent-400 px-5 py-3 font-bold text-slate-950 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:bg-accent-500 hover:shadow-md disabled:pointer-events-none disabled:opacity-50;
+  }
+
+  .form-control {
+    @apply w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-900 transition placeholder:text-slate-400 hover:border-slate-300 focus:border-primary-500 focus:outline-none focus:ring-4 focus:ring-primary-100;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
 }
 
 /* Custom scrollbar */
@@ -24,14 +74,115 @@ code {
 }
 
 ::-webkit-scrollbar-track {
-  background: #f1f1f1;
+  background: #f8fafc;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #888;
-  border-radius: 4px;
+  background: #cbd5e1;
+  border: 2px solid #f8fafc;
+  border-radius: 999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #555;
+  background: #94a3b8;
+}
+
+/* My bookings: keep cards compact while using the full desktop canvas. */
+.booking-list-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.route-card-grid {
+  grid-auto-rows: auto;
+}
+
+.route-card {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.route-card-image {
+  aspect-ratio: 16 / 10;
+  min-height: 190px;
+  flex: 0 0 auto;
+}
+
+.route-card-image > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+.route-card-content {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.route-card-footer {
+  margin-top: auto;
+}
+
+.google-signin-shell,
+.google-signin-mount {
+  height: 56px;
+  min-height: 56px;
+  max-height: 56px;
+}
+
+.google-signin-mount > div {
+  display: flex !important;
+  height: 56px !important;
+  max-height: 56px !important;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.google-signin-mount iframe {
+  display: block !important;
+  height: 56px !important;
+  min-height: 56px !important;
+  max-height: 56px !important;
+  margin: 0 auto !important;
+  border-radius: 12px !important;
+}
+
+@media (min-width: 1024px) {
+  .booking-toolbar-grid {
+    grid-template-columns: minmax(0, auto) minmax(280px, 1fr);
+    align-items: center;
+  }
+
+  .booking-row-card {
+    grid-template-columns: 170px minmax(480px, 1fr) 170px 300px;
+  }
+
+  .booking-route {
+    display: grid;
+    grid-template-columns: 180px 150px 180px;
+    justify-content: center;
+    column-gap: 20px;
+  }
+
+  .booking-route-stop {
+    width: 180px;
+  }
+
+  .booking-route-line {
+    width: 150px;
+  }
+
+  .booking-route-stop-end {
+    text-align: left;
+  }
+
+  .booking-route-stop-start {
+    text-align: right;
+  }
 }

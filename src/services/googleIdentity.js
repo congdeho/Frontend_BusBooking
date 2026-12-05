@@ -1,5 +1,7 @@
 // Centralized Google Identity Services initialization
 // Provides resilient initialization and diagnostic logging to avoid 'Missing required parameter: client_id'.
+import axios from 'axios'
+import api from './api'
 
 let initialized = false;
 let initializing = false;
@@ -24,6 +26,7 @@ function waitForGoogleGlobal(timeoutMs = 5000, intervalMs = 50) {
 }
 
 export async function ensureGoogleInitialized(clientId, callback, options = {}) {
+  storedCallback = callback;
   if (initialized) return { ok: true, clientId: storedClientId };
   if (initializing) {
     // Wait until current init finishes
@@ -37,8 +40,8 @@ export async function ensureGoogleInitialized(clientId, callback, options = {}) 
     });
   }
   initializing = true;
+  initError = null;
   storedClientId = (clientId || '').trim();
-  storedCallback = callback;
 
   if (!storedClientId) {
     initError = new Error('Client ID is empty or undefined. Set VITE_GOOGLE_CLIENT_ID in .env and restart dev server.');
@@ -51,7 +54,7 @@ export async function ensureGoogleInitialized(clientId, callback, options = {}) 
     await waitForGoogleGlobal(options.timeoutMs || 5000);
     window.google.accounts.id.initialize({
       client_id: storedClientId,
-      callback: storedCallback,
+      callback: (response) => storedCallback?.(response),
       itp_support: true,
       auto_select: false,
       ...options.extraParams,
@@ -128,4 +131,52 @@ export function renderGoogleButton(mountId, options = {}) {
 
 export function getGoogleRenderState() {
   return { renderAttempted };
+}
+
+// Process a raw Google credential response: post idToken to backend, save token/user, set axios header
+export async function processGoogleCredential(response, { onSuccess, onError } = {}) {
+  try {
+    const idToken = response?.credential
+    if (!idToken) {
+      throw new Error('Missing idToken in Google response')
+    }
+    const res = await api.post('/auth/google', { idToken })
+    const data = res.data || {}
+    const token = data.token
+    const { token: _nestedToken, ...rawUser } = data.user || data
+    const user = {
+      ...rawUser,
+      userId: rawUser.userId || rawUser.id || null,
+      email: rawUser.email || '',
+      fullName: rawUser.fullName || rawUser.name || '',
+      phone: rawUser.phone || '',
+      role: rawUser.role || 'CUSTOMER',
+    }
+    if (!token) throw new Error('Backend không trả về access token')
+    localStorage.setItem('authToken', token)
+    localStorage.setItem('user', JSON.stringify(user))
+    axios.defaults.headers.common.Authorization = `Bearer ${token}`
+    window.dispatchEvent(new Event('authChanged'))
+    onSuccess?.(user)
+    return { ok: true, user }
+  } catch (err) {
+    const status = err?.response?.status
+    const serverMessage = err?.response?.data?.error || err?.response?.data?.detail || err?.response?.data?.message
+    const msg = serverMessage
+      || (status === 403 ? 'Backend đã từ chối yêu cầu đăng nhập Google. Vui lòng kiểm tra cấu hình Google Client ID.' : null)
+      || err?.message
+      || 'Đăng nhập Google thất bại'
+    if (onError) onError(msg)
+    console.error('[GIS] processGoogleCredential error:', msg)
+    return { ok: false, error: msg }
+  }
+}
+
+// Convenience login function that initializes and prompts the Google One Tap/Button flow
+export async function loginWithGoogle({ onSuccess, onError } = {}) {
+  const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID
+  // callback will call the shared processor
+  const callback = (response) => processGoogleCredential(response, { onSuccess, onError })
+  await ensureGoogleInitialized(clientId, callback)
+  promptGoogle()
 }

@@ -25,6 +25,7 @@ export default function AdminBookings() {
   const fetchBookings = async () => {
     setLoading(true);
     try {
+      // Admin overview endpoint
       const res = await api.get('/admin/bookings');
       setBookings(res.data || []);
     } catch (err) {
@@ -34,8 +35,9 @@ export default function AdminBookings() {
   };
 
   const filteredBookings = bookings.filter(booking => {
-    const matchesSearch = (booking.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         (booking.email || '').toLowerCase().includes(searchTerm.toLowerCase());
+    const name = (booking.user?.fullName || booking.userName || booking.name || '').toLowerCase()
+    const email = (booking.user?.email || booking.email || '').toLowerCase()
+    const matchesSearch = name.includes(searchTerm.toLowerCase()) || email.includes(searchTerm.toLowerCase());
     return matchesSearch;
   });
 
@@ -59,7 +61,7 @@ export default function AdminBookings() {
 
   const handleDelete = async (id) => {
     try {
-      await api.delete(`/bookings/${id}`);
+      await api.delete(`/admin/bookings/${id}`);
       await fetchBookings();
     } catch (err) {
       console.error('Error deleting booking:', err);
@@ -75,7 +77,7 @@ export default function AdminBookings() {
   const submitBooking = async () => {
     try {
       if (editingBooking) {
-        await api.put(`/bookings/${editingBooking.id}`, formData);
+        await api.put(`/admin/bookings/${editingBooking.bookingId}`, formData);
       } else {
         await api.post('/bookings', formData);
       }
@@ -144,18 +146,18 @@ export default function AdminBookings() {
               {loading ? (
                 <tr><td colSpan="7" className="px-6 py-12 text-center text-gray-500">Đang tải...</td></tr>
               ) : filteredBookings.length > 0 ? filteredBookings.map((booking, index) => (
-                <tr key={booking.booking_id} className={`border-b border-gray-200 hover:bg-gray-50 transition ${index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}`}>
-                  <td className="px-6 py-4 text-sm font-medium text-gray-900">{booking.name}</td>
-                  <td className="px-6 py-4 text-sm text-gray-700">{booking.email}</td>
-                  <td className="px-6 py-4 text-sm text-gray-600">{booking.departure_time}</td>
-                  <td className="px-6 py-4 text-sm text-gray-700">{booking.departure_city} → {booking.arrival_city}</td>
+                <tr key={booking.bookingId} className={`border-b border-gray-200 hover:bg-gray-50 transition ${index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}`}>
+                  <td className="px-6 py-4 text-sm font-medium text-gray-900">{booking.user?.fullName || booking.userName || booking.name}</td>
+                  <td className="px-6 py-4 text-sm text-gray-700">{booking.user?.email || booking.email}</td>
+                  <td className="px-6 py-4 text-sm text-gray-600">{booking.schedule?.departureTime || booking.departureTime}</td>
+                  <td className="px-6 py-4 text-sm text-gray-700">{booking.schedule?.route?.startPoint || booking.departure_city} → {booking.schedule?.route?.endPoint || booking.arrival_city}</td>
                   <td className="px-6 py-4 text-sm">{getStatusBadge(booking.status)}</td>
                   <td className="px-6 py-4 text-center">
                     <div className="flex justify-center gap-2">
                       <button onClick={() => handleEditBooking(booking)} className="inline-flex items-center justify-center w-8 h-8 text-blue-600 hover:bg-blue-50 rounded transition" title="Sửa">
                         <Edit2 size={18} />
                       </button>
-                      <button onClick={() => handleDeleteBooking(booking.booking_id)} className="inline-flex items-center justify-center w-8 h-8 text-red-600 hover:bg-red-50 rounded transition" title="Xóa">
+                      <button onClick={() => handleDeleteBooking(booking.bookingId)} className="inline-flex items-center justify-center w-8 h-8 text-red-600 hover:bg-red-50 rounded transition" title="Xóa">
                         <Trash2 size={18} />
                       </button>
                     </div>

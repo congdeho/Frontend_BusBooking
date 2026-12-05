@@ -4,6 +4,42 @@ import api from './api';
  * Auth Service - Handle authentication-related API calls
  */
 
+// Normalize user object so it always has a `userId` property if possible
+const normalizeUser = (raw) => {
+  if (!raw) return null;
+  const user = { ...raw };
+  // prefer explicit userId, then common id fields
+  if (!user.userId) {
+    user.userId = user.userId || user.id || user._id || user.user_id || null;
+  }
+  return user;
+};
+
+// Decode a JWT payload (no signature verification) to read claims like `sub` or `id`.
+const decodeJwt = (token) => {
+  try {
+    const parts = token.split('.');
+    if (parts.length < 2) return null;
+    const payload = parts[1];
+    // base64url -> base64
+    const base64 = payload.replace(/-/g, '+').replace(/_/g, '/');
+    const json = decodeURIComponent(atob(base64).split('').map(function(c) {
+      return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
+    }).join(''));
+    return JSON.parse(json);
+  } catch (e) {
+    return null;
+  }
+};
+
+// Coerce various id shapes to number when possible
+const coerceUserId = (val) => {
+  if (val == null) return null;
+  if (typeof val === 'number') return val;
+  if (typeof val === 'string' && /^\d+$/.test(val)) return Number(val);
+  return val; // leave as-is (could be a UUID string)
+};
+
 // User login
 export const login = async (email, password) => {
   try {
@@ -14,15 +50,31 @@ export const login = async (email, password) => {
       localStorage.setItem('authToken', data.token);
       // Ưu tiên lấy user object nếu có, nếu không build từ các trường trả về
       if (data.user) {
-        localStorage.setItem('user', JSON.stringify(data.user));
+        const user = normalizeUser(data.user);
+        // If backend didn't include an id, try to decode it from the JWT `sub` claim
+        if (!user.userId && data.token) {
+          const claims = decodeJwt(data.token);
+          if (claims) {
+            user.userId = coerceUserId(user.userId || claims.sub || claims.userId || claims.id || null);
+          }
+        }
+        localStorage.setItem('user', JSON.stringify(user));
       } else {
         // build a minimal user object from returned fields, bao gồm phone
-        const user = {
+        const user = normalizeUser({
+          userId: data.userId,
           fullName: data.fullName || '',
-          email: email,
+          email: data.email || email,
           phone: data.phone || '',
           role: data.role || 'CUSTOMER',
-        };
+        });
+        // try to fill userId from token claims when backend didn't return user object
+        if (!user.userId && data.token) {
+          const claims = decodeJwt(data.token);
+          if (claims) {
+            user.userId = coerceUserId(user.userId || claims.sub || claims.userId || claims.id || null);
+          }
+        }
         localStorage.setItem('user', JSON.stringify(user));
       }
       // notify app about auth change
@@ -44,14 +96,28 @@ export const register = async (userData) => {
     if (data.token) {
       localStorage.setItem('authToken', data.token);
       if (data.user) {
-        localStorage.setItem('user', JSON.stringify(data.user));
+        const user = normalizeUser(data.user);
+        if (!user.userId && data.token) {
+          const claims = decodeJwt(data.token);
+          if (claims) {
+            user.userId = coerceUserId(user.userId || claims.sub || claims.userId || claims.id || null);
+          }
+        }
+        localStorage.setItem('user', JSON.stringify(user));
       } else {
-        const user = {
+        const user = normalizeUser({
+          userId: data.userId,
           fullName: data.fullName || userData.fullName || userData.name || '',
           email: data.email || userData.email || '',
           phone: data.phone || userData.phone || '',
           role: data.role || 'CUSTOMER',
-        };
+        });
+        if (!user.userId && data.token) {
+          const claims = decodeJwt(data.token);
+          if (claims) {
+            user.userId = coerceUserId(user.userId || claims.sub || claims.userId || claims.id || null);
+          }
+        }
         localStorage.setItem('user', JSON.stringify(user));
       }
       // notify app about auth change
@@ -84,10 +150,15 @@ export const getCurrentUser = () => {
 };
 
 // Update user profile
-export const updateProfile = async (userId, userData) => {
+export const updateProfile = async (userData) => {
   try {
-    const response = await api.put(`/auth/users/${userId}`, userData);
-    localStorage.setItem('user', JSON.stringify(response.data));
+    // Backend contract: PUT /api/auth/profile with Authorization header
+    const response = await api.put('/auth/profile', userData);
+    // Expect response.data to be the updated user object
+    if (response?.data) {
+      localStorage.setItem('user', JSON.stringify(response.data));
+      try { window.dispatchEvent(new Event('authChanged')); } catch (e) {}
+    }
     return response.data;
   } catch (error) {
     console.error('Update profile error:', error);

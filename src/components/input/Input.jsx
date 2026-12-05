@@ -33,16 +33,16 @@ const Input = (props) => {
           {...rest}
           placeholder={placeholder}
           className={classNames(
-            "w-full px-6 py-4 text-sm font-medium border rounded-xl text-black placeholder:text-gray-400 bg-transparent dark:placeholder-gray-500 transition-all duration-200",
+            "w-full min-h-[56px] rounded-xl border bg-white px-4 py-3 text-sm font-medium text-slate-900 outline-none transition duration-200 placeholder:text-slate-400 hover:border-slate-300 focus:ring-4",
             hasError
-              ? "border-error text-error focus:border-error"
-              : "border-strock text-black dark:border-darkStrock focus:border-primary-500",
-            children ? "pr-16" : ""
+              ? "border-rose-400 text-rose-700 focus:border-rose-500 focus:ring-rose-100"
+              : "border-slate-200 focus:border-primary-500 focus:ring-primary-100",
+            children ? "pr-14" : ""
           )}
         />
 
         {children && (
-          <span className="absolute cursor-pointer select-none right-6 top-1/2 -translate-y-1/2">
+          <span className="absolute right-4 top-1/2 -translate-y-1/2 cursor-pointer select-none text-slate-400 transition hover:text-primary-600">
             {children}
           </span>
         )}

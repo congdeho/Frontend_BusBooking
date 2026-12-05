@@ -20,10 +20,10 @@ const Button = ({
   )
 
   let defaultClassName =
-    'p-4 text-base font-semibold rounded-xl flex justify-center items-center min-h-[56px]'
+    'px-5 py-3 text-base font-bold rounded-xl flex justify-center items-center min-h-[56px] transition duration-200 focus:outline-none focus:ring-4 disabled:pointer-events-none disabled:opacity-60'
   switch (rest.kind) {
     case 'primary':
-      defaultClassName = defaultClassName + ' bg-primary-500 text-white'
+      defaultClassName = defaultClassName + ' bg-primary-600 text-white shadow-sm hover:-translate-y-0.5 hover:bg-primary-700 hover:shadow-md focus:ring-primary-100'
       break
     case 'secondary':
       defaultClassName = defaultClassName + ' bg-secondary text-white'

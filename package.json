@@ -2,6 +2,7 @@
   "name": "bus-booking-frontend",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "description": "Hệ thống đặt vé xe khách đường dài",
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",

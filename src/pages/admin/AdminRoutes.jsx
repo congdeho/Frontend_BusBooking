@@ -6,31 +6,32 @@ export default function AdminRoutes() {
   const [loading, setLoading] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState(null);
-  const [form, setForm] = useState({ from: '', to: '', duration: '', price: 0 });
+  const [form, setForm] = useState({ startPoint: '', endPoint: '', distanceKm: 0, basePrice: 0 });
 
   useEffect(() => { fetchRoutes(); }, []);
 
   const fetchRoutes = async () => {
     setLoading(true);
-    try { 
-      const res = await api.get('/schedules'); 
-      setRoutes(res.data || []); 
-    } catch (err) { 
-      console.error('Error fetching schedules:', err.message);
+    try {
+      // GET /api/routes
+      const res = await api.get('/routes');
+      setRoutes(res.data || []);
+    } catch (err) {
+      console.error('Error fetching routes:', err.message);
     }
     setLoading(false);
   };
 
-  const openAdd = () => { setEditing(null); setForm({ from: '', to: '', duration: '', price: 0 }); setShowModal(true); };
-  const openEdit = (r) => { setEditing(r); setForm({ from: r.from, to: r.to, duration: r.duration, price: r.price }); setShowModal(true); };
+  const openAdd = () => { setEditing(null); setForm({ startPoint: '', endPoint: '', distanceKm: 0, basePrice: 0 }); setShowModal(true); };
+  const openEdit = (r) => { setEditing(r); setForm({ startPoint: r.startPoint, endPoint: r.endPoint, distanceKm: r.distanceKm, basePrice: r.basePrice }); setShowModal(true); };
 
-  const handleDelete = async (id) => { if (!confirm('Xóa tuyến này?')) return; try { await api.delete(`/schedules/${id}`); await fetchRoutes(); } catch (err) { console.error('Error deleting route:', err); alert('Lỗi xóa tuyến'); } };
+  const handleDelete = async (id) => { if (!confirm('Xóa tuyến này?')) return; try { await api.delete(`/routes/${id}`); await fetchRoutes(); } catch (err) { console.error('Error deleting route:', err); alert('Lỗi xóa tuyến'); } };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
-      if (editing) { await api.put(`/schedules/${editing.id}`, form); }
-      else { await api.post('/schedules', form); }
+      if (editing) { await api.put(`/routes/${editing.routeId}`, form); }
+      else { await api.post('/routes', form); }
       await fetchRoutes();
     } catch (err) { console.error('Error saving route:', err); alert('Lỗi lưu tuyến'); }
     setShowModal(false);
@@ -60,16 +61,19 @@ export default function AdminRoutes() {
             </tr>
           </thead>
           <tbody>
-            {loading ? (<tr><td colSpan="6" className="p-6 text-center">Đang tải...</td></tr>) : routes.length === 0 ? (<tr><td colSpan="6" className="p-6 text-center">Không có tuyến</td></tr>) : routes.map(r => (
-              <tr key={r.schedule_id} className="border-t">
-                <td className="p-3">{r.departure_city}</td>
-                <td className="p-3">{r.arrival_city}</td>
-                <td className="p-3">{r.bus_number}</td>
-                <td className="p-3">{r.departure_time}</td>
-                <td className="p-3">{r.price?.toLocaleString?.() ?? r.price}</td>
+            {loading ? (
+              <tr><td colSpan="6" className="p-6 text-center">Đang tải...</td></tr>
+            ) : routes.length === 0 ? (
+              <tr><td colSpan="6" className="p-6 text-center">Không có tuyến</td></tr>
+            ) : routes.map(r => (
+              <tr key={r.routeId} className="border-t">
+                <td className="p-3">{r.startPoint}</td>
+                <td className="p-3">{r.endPoint}</td>
+                <td className="p-3">{r.distanceKm}</td>
+                <td className="p-3">{r.basePrice?.toLocaleString?.() ?? r.basePrice}</td>
                 <td className="p-3 text-center">
                   <button onClick={() => openEdit(r)} className="mr-2 text-blue-600">Sửa</button>
-                  <button onClick={() => handleDelete(r.schedule_id)} className="text-red-600">Xóa</button>
+                  <button onClick={() => handleDelete(r.routeId)} className="text-red-600">Xóa</button>
                 </td>
               </tr>
             ))}

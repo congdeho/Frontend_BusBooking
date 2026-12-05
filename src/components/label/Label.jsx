@@ -8,7 +8,7 @@ const Label = (props) => {
     <label
       htmlFor={htmlFor}
       className={classNames(
-        "inline-block self-start text-sm font-medium cursor-pointer text-text2 dark:text-text3",
+        "inline-block self-start cursor-pointer text-sm font-bold text-slate-800",
         className
       )}
     >

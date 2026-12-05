@@ -1,76 +1,51 @@
 import React from 'react';
-import { FaBus, FaFacebook, FaTwitter, FaInstagram, FaYoutube } from 'react-icons/fa';
+import { Link } from 'react-router-dom';
+import { BusFront, Facebook, Headphones, Instagram, Mail, MapPin } from 'lucide-react';
 
-const Footer = () => {
-  return (
-    <footer className="bg-gray-800 text-white mt-auto">
-      <div className="container mx-auto px-4 py-8">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
-          {/* Company Info */}
-          <div>
-            <div className="flex items-center space-x-2 mb-4">
-              <FaBus className="text-primary-400 text-2xl" />
-              <span className="text-xl font-bold">BusBooking</span>
-            </div>
-            <p className="text-gray-400 text-sm">
-              Hệ thống đặt vé xe khách trực tuyến hàng đầu Việt Nam. 
-              Đặt vé nhanh chóng, an toàn và tiện lợi.
-            </p>
-          </div>
-
-          {/* Quick Links */}
-          <div>
-            <h3 className="text-lg font-semibold mb-4">Liên kết</h3>
-            <ul className="space-y-2 text-sm">
-              <li><a href="/about" className="text-gray-400 hover:text-white">Về chúng tôi</a></li>
-              <li><a href="/routes" className="text-gray-400 hover:text-white">Tuyến đường</a></li>
-              <li><a href="/terms" className="text-gray-400 hover:text-white">Điều khoản</a></li>
-              <li><a href="/privacy" className="text-gray-400 hover:text-white">Chính sách bảo mật</a></li>
-            </ul>
-          </div>
-
-          {/* Support */}
-          <div>
-            <h3 className="text-lg font-semibold mb-4">Hỗ trợ</h3>
-            <ul className="space-y-2 text-sm">
-              <li><a href="/faq" className="text-gray-400 hover:text-white">Câu hỏi thường gặp</a></li>
-              <li><a href="/contact" className="text-gray-400 hover:text-white">Liên hệ</a></li>
-              <li><a href="/booking-guide" className="text-gray-400 hover:text-white">Hướng dẫn đặt vé</a></li>
-              <li><a href="/payment" className="text-gray-400 hover:text-white">Thanh toán</a></li>
-            </ul>
-          </div>
-
-          {/* Contact & Social */}
-          <div>
-            <h3 className="text-lg font-semibold mb-4">Liên hệ</h3>
-            <ul className="space-y-2 text-sm text-gray-400">
-              <li>Hotline: 1900-xxxx</li>
-              <li>Email: support@busbooking.com</li>
-              <li>Địa chỉ: 123 Đường ABC, Quận 1, TP.HCM</li>
-            </ul>
-            <div className="flex space-x-4 mt-4">
-              <a href="#" className="text-gray-400 hover:text-white">
-                <FaFacebook className="text-xl" />
-              </a>
-              <a href="#" className="text-gray-400 hover:text-white">
-                <FaTwitter className="text-xl" />
-              </a>
-              <a href="#" className="text-gray-400 hover:text-white">
-                <FaInstagram className="text-xl" />
-              </a>
-              <a href="#" className="text-gray-400 hover:text-white">
-                <FaYoutube className="text-xl" />
-              </a>
-            </div>
+const Footer = () => (
+  <footer className="mt-auto bg-slate-950 text-white">
+    <div className="page-shell py-12 sm:py-14">
+      <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-4">
+        <div className="lg:col-span-2 lg:max-w-md">
+          <Link to="/" className="flex items-center gap-2.5">
+            <span className="grid h-10 w-10 place-items-center rounded-xl bg-primary-600"><BusFront size={22} /></span>
+            <span className="text-xl font-extrabold">Bus<span className="text-primary-400">Booking</span></span>
+          </Link>
+          <p className="mt-5 text-sm leading-6 text-slate-400">
+            Nền tảng đặt vé xe khách nhanh chóng, minh bạch và an toàn. Đồng hành cùng bạn trên mọi hành trình.
+          </p>
+          <div className="mt-5 flex gap-2">
+            <a href="#" aria-label="Facebook" className="grid h-10 w-10 place-items-center rounded-xl bg-white/5 text-slate-400 transition hover:bg-primary-600 hover:text-white"><Facebook size={18} /></a>
+            <a href="#" aria-label="Instagram" className="grid h-10 w-10 place-items-center rounded-xl bg-white/5 text-slate-400 transition hover:bg-primary-600 hover:text-white"><Instagram size={18} /></a>
           </div>
         </div>
 
-        <div className="border-t border-gray-700 mt-8 pt-6 text-center text-sm text-gray-400">
-          <p>&copy; 2025 BusBooking. All rights reserved.</p>
+        <div>
+          <h3 className="text-sm font-bold uppercase tracking-wider text-slate-200">Khám phá</h3>
+          <ul className="mt-5 space-y-3 text-sm text-slate-400">
+            <li><Link to="/" className="hover:text-white">Tìm chuyến xe</Link></li>
+            <li><Link to="/routes" className="hover:text-white">Tuyến đường</Link></li>
+            <li><Link to="/my-bookings" className="hover:text-white">Vé của tôi</Link></li>
+            <li><Link to="/profile" className="hover:text-white">Tài khoản</Link></li>
+          </ul>
+        </div>
+
+        <div>
+          <h3 className="text-sm font-bold uppercase tracking-wider text-slate-200">Liên hệ hỗ trợ</h3>
+          <ul className="mt-5 space-y-4 text-sm text-slate-400">
+            <li><a href="tel:19000000" className="flex items-start gap-3 hover:text-white"><Headphones size={18} className="mt-0.5 text-primary-400" /><span>1900 0000<br /><small className="text-slate-500">Hỗ trợ 24/7</small></span></a></li>
+            <li><a href="mailto:support@busbooking.com" className="flex items-center gap-3 hover:text-white"><Mail size={18} className="text-primary-400" />support@busbooking.com</a></li>
+            <li className="flex items-start gap-3"><MapPin size={18} className="mt-0.5 flex-none text-primary-400" /><span>TP. Hồ Chí Minh, Việt Nam</span></li>
+          </ul>
         </div>
       </div>
-    </footer>
-  );
-};
+
+      <div className="mt-10 flex flex-col gap-3 border-t border-white/10 pt-6 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+        <p>© {new Date().getFullYear()} BusBooking. Mọi quyền được bảo lưu.</p>
+        <p>Đặt vé an tâm · Hành trình trọn vẹn</p>
+      </div>
+    </div>
+  </footer>
+);
 
 export default Footer;

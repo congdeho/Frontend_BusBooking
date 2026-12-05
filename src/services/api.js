@@ -1,8 +1,9 @@
 import axios from 'axios';
+import { API_BASE_URL } from '../config/endpoints';
 
-// Base URL for the API - Change this to your Spring Boot backend URL
-const API_BASE_URL = 'http://localhost:8080/api';
-
+// Base URL for the API.
+// In development we prefer a relative '/api' so the Vite dev server can proxy requests to the backend
+// (avoids browser CORS issues). In production set VITE_API_BASE to the real backend base URL.
 // Create axios instance with default config
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -35,8 +36,12 @@ api.interceptors.response.use(
       // Handle specific status codes
       switch (error.response.status) {
         case 401:
-          // Unauthorized - redirect to login
+          // Credential failures belong to the login/register form.
+          if (/^\/auth\/(login|register|google)$/.test(error.config?.url ?? '')) break;
+          if (!error.config?.headers?.Authorization) break;
           localStorage.removeItem('authToken');
+          localStorage.removeItem('user');
+          try { window.dispatchEvent(new Event('authChanged')); } catch (_) {}
           window.location.href = '/login';
           break;
         case 403:

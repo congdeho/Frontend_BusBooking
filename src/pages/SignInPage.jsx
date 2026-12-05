@@ -55,7 +55,7 @@ const SignInPage = () => {
 
       <form
         onSubmit={handleSubmit(handleSignIn)}
-        className="flex flex-col mt-6 gap-5"
+        className="mt-7 flex flex-col gap-5"
       >
         <FormGroup>
           <Label htmlFor="email">Email *</Label>
@@ -93,21 +93,21 @@ const SignInPage = () => {
           </Link>
         </div>
 
-        <Button className="w-full mt-2" type="submit" kind="primary">
+        <Button className="mt-1 w-full" type="submit" kind="primary">
           Đăng nhập
         </Button>
       </form>
 
-      <div className="mt-4">
-        <p className="mb-4 text-xs font-normal text-center lg:text-sm lg:mb-6 text-text2">Hoặc</p>
-        <ButtonGoogle text="Tiếp tục với Google" />
+      <div className="mt-6">
+        <div className="mb-5 flex items-center gap-4"><span className="h-px flex-1 bg-slate-200" /><span className="text-xs font-bold uppercase tracking-wider text-slate-400">Hoặc</span><span className="h-px flex-1 bg-slate-200" /></div>
+        <ButtonGoogle text="Tiếp tục với Google" onLoginSuccess={() => navigate('/')} />
       </div>
 
-      <p className="mt-4 mb-6 text-xs font-normal text-center lg:mb-8 lg:text-sm text-text3">
+      <p className="mb-1 mt-6 text-center text-sm text-slate-500">
         Bạn chưa có tài khoản?{' '}
         <Link
           to="/register"
-          className="font-medium underline text-primary-500 hover:text-primary-600"
+          className="font-bold text-primary-600 hover:text-primary-700 hover:underline"
         >
           Đăng ký
         </Link>
