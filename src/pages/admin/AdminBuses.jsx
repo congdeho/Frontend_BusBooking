@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import api from '../../services/api';
+import { fleetStatusLabels, statusLabel } from '../../utils/statusLabels';
 
 export default function AdminBuses() {
   const [buses, setBuses] = useState([]);
@@ -85,7 +86,7 @@ export default function AdminBuses() {
                 <td className="p-3">{b.license_plate}</td>
                 <td className="p-3">{b.bus_type}</td>
                 <td className="p-3">{b.total_seats}</td>
-                <td className="p-3">{b.status}</td>
+                <td className="p-3">{statusLabel(fleetStatusLabels, b.status)}</td>
                 <td className="p-3 text-center">
                   <button onClick={() => openEdit(b)} className="mr-2 text-blue-600">Sửa</button>
                   <button onClick={() => handleDelete(b.busId || b.bus_id)} className="text-red-600">Xóa</button>

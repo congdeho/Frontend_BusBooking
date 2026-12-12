@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import api from '../../services/api';
+import { paymentStatusLabels, statusLabel } from '../../utils/statusLabels';
 
 export default function AdminPayments() {
   const [payments, setPayments] = useState([]);
@@ -40,7 +41,7 @@ export default function AdminPayments() {
                 <td className="p-3">{p.bookingId || p.booking_id}</td>
                 <td className="p-3">{p.payerName || p.name || p.userName}</td>
                 <td className="p-3">{p.amount?.toLocaleString?.() ?? p.amount} VND</td>
-                <td className="p-3">{p.status}</td>
+                <td className="p-3">{statusLabel(paymentStatusLabels, p.status)}</td>
               </tr>
             ))}
           </tbody>

@@ -7,6 +7,7 @@ import {
 import { confirmVnPay } from '../services/paymentService';
 import { getBookingDetails } from '../services/bookingService';
 import { formatVnd } from '../utils/pricing';
+import { bookingStatusLabels, statusLabel } from '../utils/statusLabels';
 
 const MAX_STATUS_CHECKS = 6;
 
@@ -39,14 +40,6 @@ const RESULT_STATES = {
     title: 'Chưa xác thực được thanh toán',
     iconClass: 'bg-white/10 text-primary-100',
   },
-};
-
-const BOOKING_STATUS_LABELS = {
-  CONFIRMED: 'Đã xác nhận',
-  PENDING: 'Chờ thanh toán',
-  COMPLETED: 'Đã hoàn thành',
-  CANCELLED: 'Đã hủy',
-  EXPIRED: 'Đã hết hạn',
 };
 
 const dateTimeFormat = new Intl.DateTimeFormat('vi-VN', {
@@ -85,7 +78,6 @@ function BookingReceipt({ details }) {
   const { bookingId, bookingDate, status, schedule, seats, meta, payment, finalAmount, totalAmount } = details;
   const seatNumbers = (seats ?? []).filter(seat => seat.seatNumber);
   const seatCount = meta?.numberOfSeats ?? seats?.length;
-  const bookingStatus = BOOKING_STATUS_LABELS[status];
 
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(19rem,23rem)] lg:gap-6">
@@ -94,9 +86,9 @@ function BookingReceipt({ details }) {
           <h2 id="booking-receipt-title" className="flex items-center gap-2 text-lg font-extrabold text-slate-950">
             <TicketCheck size={20} className="text-primary-600" aria-hidden="true" /> Chi tiết đặt vé
           </h2>
-          {bookingStatus && (
+          {status && (
             <span className={`rounded-full px-3 py-1.5 text-xs font-bold ${status === 'CONFIRMED' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-700'}`}>
-              {bookingStatus}
+              {statusLabel(bookingStatusLabels, status)}
             </span>
           )}
         </div>

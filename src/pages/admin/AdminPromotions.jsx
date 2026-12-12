@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import api from '../../services/api';
+import { promotionStatusLabels, statusLabel } from '../../utils/statusLabels';
 
 export default function AdminPromotions() {
   const [promos, setPromos] = useState([]);
@@ -64,7 +65,7 @@ export default function AdminPromotions() {
                 <td className="p-3">{p.title}</td>
                 <td className="p-3">{p.code}</td>
                 <td className="p-3">{p.discount}%</td>
-                <td className="p-3">{p.active ? 'Hoạt động' : 'Đã tắt'}</td>
+                <td className="p-3">{statusLabel(promotionStatusLabels, p.status ?? (p.active ? 'ACTIVE' : 'INACTIVE'))}</td>
                 <td className="p-3 text-center">
                   <button onClick={() => openEdit(p)} className="mr-2 text-blue-600">Sửa</button>
                   <button onClick={() => handleDelete(p.id)} className="text-red-600">Xóa</button>

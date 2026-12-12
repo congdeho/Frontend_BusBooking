@@ -12,6 +12,13 @@ const SEAT_STATUS = {
   HELD_BY_OTHER: 'HELD_BY_OTHER'
 };
 
+const SEAT_LABELS = {
+  AVAILABLE: 'Còn trống',
+  BOOKED: 'Đã đặt',
+  SELECTED: 'Đang chọn',
+  HELD_BY_OTHER: 'Đang được giữ',
+};
+
 const seatColor = (status, heldByMe) => {
   if (status === SEAT_STATUS.BOOKED) return 'border-slate-300 bg-slate-300 text-slate-500 cursor-not-allowed';
   if (heldByMe) return 'border-primary-600 bg-primary-600 text-white shadow-md shadow-primary-200';
@@ -274,7 +281,7 @@ const Booking = () => {
             <div className="my-6 flex flex-wrap items-center gap-4 rounded-xl bg-slate-50 p-3">
               <div className="flex items-center gap-2">
                 <div className="h-5 w-5 rounded-md border border-slate-200 bg-white"></div>
-                <span className="text-sm">Trống</span>
+                <span className="text-sm">Còn trống</span>
               </div>
               <div className="flex items-center gap-2">
                 <div className="h-5 w-5 rounded-md border border-primary-600 bg-primary-600"></div>
@@ -282,7 +289,11 @@ const Booking = () => {
               </div>
               <div className="flex items-center gap-2">
                 <div className="h-5 w-5 rounded-md border border-slate-300 bg-slate-300"></div>
-                <span className="text-sm">Đã đặt</span>
+                <span className="text-sm">Đã đặt hoặc đã khóa</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="h-5 w-5 rounded-md border border-amber-200 bg-amber-100"></div>
+                <span className="text-sm">Đang được giữ</span>
               </div>
             </div>
             {loading ? (
@@ -307,6 +318,7 @@ const Booking = () => {
                             else if (heldByMe || isSelected) visualStatus = SEAT_STATUS.SELECTED;
 
                             const disabled = !seatMapReady || visualStatus === SEAT_STATUS.BOOKED || visualStatus === SEAT_STATUS.HELD_BY_OTHER;
+                            const label = seat.status === 'BLOCKED' ? 'Đã khóa' : SEAT_LABELS[visualStatus];
                             return (
                               <button
                                 key={seat.seatId}
@@ -314,7 +326,8 @@ const Booking = () => {
                                 disabled={disabled}
                                 onClick={() => handleSelectSeat(seat)}
                                 type="button"
-                                title={visualStatus === SEAT_STATUS.HELD_BY_OTHER ? 'Đang được giữ' : ''}
+                                aria-label={`Ghế ${seat.seatNumber}, ${label.toLowerCase()}`}
+                                title={label}
                               >
                                 {seat.seatNumber}
                               </button>

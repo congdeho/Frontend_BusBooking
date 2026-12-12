@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react'
 import api from '../../services/api'
+import { bookingStatusLabels, statusLabel } from '../../utils/statusLabels'
 import { formatVnd } from '../../utils/pricing'
 
 const Card = ({ title, value, hint, bg = 'bg-white' }) => (
@@ -229,7 +230,7 @@ export default function AdminReports() {
                   <td className="py-2">{b.userName || b.user?.fullName || '-'}</td>
                   <td className="py-2">{b.bookingDate ? new Date(b.bookingDate).toLocaleString() : '-'}</td>
                   <td className="py-2 text-right font-semibold">{formatVnd(b.finalAmount)}</td>
-                  <td className="py-2">{b.status}</td>
+                  <td className="py-2">{statusLabel(bookingStatusLabels, b.status)}</td>
                 </tr>
               ))}
             </tbody>

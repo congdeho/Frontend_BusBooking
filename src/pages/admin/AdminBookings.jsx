@@ -1,6 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { Search, Edit2, Trash2, Plus, Filter, ChevronDown } from 'lucide-react';
 import api from '../../services/api';
+import { bookingStatusLabels, statusLabel } from '../../utils/statusLabels';
+
+const editableStatuses = ['confirmed', 'pending', 'cancelled'];
 
 export default function AdminBookings() {
   const [bookings, setBookings] = useState([]);
@@ -38,7 +41,8 @@ export default function AdminBookings() {
     const name = (booking.user?.fullName || booking.userName || booking.name || '').toLowerCase()
     const email = (booking.user?.email || booking.email || '').toLowerCase()
     const matchesSearch = name.includes(searchTerm.toLowerCase()) || email.includes(searchTerm.toLowerCase());
-    return matchesSearch;
+    const matchesStatus = filterStatus === 'all' || String(booking.status ?? '').toLowerCase() === filterStatus;
+    return matchesSearch && matchesStatus;
   });
 
   const handleAddBooking = () => {
@@ -95,9 +99,9 @@ export default function AdminBookings() {
   };
 
   const getStatusBadge = (status) => {
-    const colors = { confirmed: 'bg-green-100 text-green-800', pending: 'bg-yellow-100 text-yellow-800', cancelled: 'bg-red-100 text-red-800' };
-    const labels = { confirmed: 'Xác nhận', pending: 'Chờ xử lý', cancelled: 'Hủy' };
-    return <span className={`px-3 py-1 rounded-full text-xs font-semibold ${colors[status]}`}>{labels[status]}</span>;
+    const colors = { CONFIRMED: 'bg-green-100 text-green-800', PENDING: 'bg-yellow-100 text-yellow-800', CANCELLED: 'bg-red-100 text-red-800', COMPLETED: 'bg-blue-100 text-blue-800' };
+    const color = colors[String(status ?? '').toUpperCase()] ?? 'bg-gray-100 text-gray-700';
+    return <span className={`px-3 py-1 rounded-full text-xs font-semibold ${color}`}>{statusLabel(bookingStatusLabels, status)}</span>;
   };
 
   return (
@@ -117,9 +121,7 @@ export default function AdminBookings() {
               <Filter className="absolute left-3 top-3 text-gray-400 pointer-events-none" size={20} />
               <select className="pl-10 pr-10 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 appearance-none bg-white" value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}>
                 <option value="all">Tất cả trạng thái</option>
-                <option value="confirmed">Xác nhận</option>
-                <option value="pending">Chờ xử lý</option>
-                <option value="cancelled">Hủy</option>
+                {Object.entries(bookingStatusLabels).map(([code, label]) => <option key={code} value={code.toLowerCase()}>{label}</option>)}
               </select>
               <ChevronDown className="absolute right-3 top-3 text-gray-400 pointer-events-none" size={18} />
             </div>
@@ -188,7 +190,15 @@ export default function AdminBookings() {
               <div><label className="block text-sm font-medium text-gray-700 mb-1">Email <span className="text-red-500">*</span></label><input type="email" name="email" value={formData.email} onChange={handleInputChange} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" required /></div>
               <div><label className="block text-sm font-medium text-gray-700 mb-1">Tuyến đường <span className="text-red-500">*</span></label><input type="text" name="busRoute" value={formData.busRoute} onChange={handleInputChange} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" required /></div>
               <div><label className="block text-sm font-medium text-gray-700 mb-1">Số ghế <span className="text-red-500">*</span></label><input type="text" name="seatNumber" value={formData.seatNumber} onChange={handleInputChange} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" required /></div>
-              <div><label className="block text-sm font-medium text-gray-700 mb-1">Trạng thái <span className="text-red-500">*</span></label><select name="status" value={formData.status} onChange={handleInputChange} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"><option value="confirmed">Xác nhận</option><option value="pending">Chờ xử lý</option><option value="cancelled">Hủy</option></select></div>
+              <div><label className="block text-sm font-medium text-gray-700 mb-1">Trạng thái <span className="text-red-500">*</span></label><select name="status" value={formData.status} onChange={handleInputChange} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                {formData.status && !editableStatuses.includes(String(formData.status).toLowerCase()) &&
+                  <option value={formData.status} disabled>{statusLabel(bookingStatusLabels, formData.status)}</option>}
+                {editableStatuses.map(code => (
+                  <option key={code} value={String(formData.status).toLowerCase() === code ? formData.status : code}>
+                    {statusLabel(bookingStatusLabels, code)}
+                  </option>
+                ))}
+              </select></div>
               <div className="flex gap-3 pt-4"><button type="submit" className="flex-1 bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700 transition font-medium">{editingBooking ? 'Cập nhật' : 'Thêm'}</button><button type="button" onClick={() => setShowModal(false)} className="flex-1 bg-gray-200 text-gray-800 py-2 rounded-lg hover:bg-gray-300 transition font-medium">Hủy</button></div>
             </form>
           </div>
