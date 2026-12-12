@@ -35,3 +35,7 @@ npm run build
 ```
 
 Vite xuất file vào `dist/`. Khi triển khai, cấu hình máy chủ phục vụ `index.html` cho các đường dẫn React Router và chuyển tiếp `/api`, `/ws` đến backend nếu dùng cùng tên miền. Nếu gọi backend qua tên miền khác, khai báo origin của frontend trong `CORS_ALLOWED_ORIGINS` ở backend.
+
+## Nguồn ảnh
+
+Ảnh Bãi Trước, Vũng Tàu của NDTK08, bản thu nhỏ 1280 px từ [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Bai_Truoc_Vung_Tau.jpg), theo giấy phép [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

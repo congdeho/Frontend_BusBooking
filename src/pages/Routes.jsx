@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, BusFront, Clock3, MapPin, Route as RouteIcon } from 'lucide-react';
 import api from '../services/api';
+import vungTauImage from '../assets/destinations/vung-tau.jpg';
 
 const DESTINATION_IMAGES = {
   'đà lạt': 'https://images.unsplash.com/photo-1640407388440-5f5ed318829f?auto=format&fit=crop&w=1200&q=82',
@@ -15,8 +16,8 @@ const DESTINATION_IMAGES = {
   'đà nẵng': 'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?auto=format&fit=crop&w=1200&q=82',
   'da nang': 'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?auto=format&fit=crop&w=1200&q=82',
   'phan rang': 'https://cdn.tgdd.vn/Files/2021/07/03/1365363/kinh-nghiem-du-lich-vinh-vinh-hy-ninh-thuan-202107031419407628.jpg',
-  'vũng tàu': 'https://cdn.dealtoday.vn/e0a50daa4e0d4316a765ed3d34f8c5f1.jpg',
-  'vung tau': 'https://cdn.dealtoday.vn/e0a50daa4e0d4316a765ed3d34f8c5f1.jpg',
+  'vũng tàu': vungTauImage,
+  'vung tau': vungTauImage,
   'buôn ma thuột': 'https://media.vietravel.com/images/Content/mua-xuan-o-buon-ma-thuot-1266.jpg',
   'buon ma thuot': 'https://media.vietravel.com/images/Content/mua-xuan-o-buon-ma-thuot-1266.jpg',
   'bình thuận': 'https://images.unsplash.com/photo-1589295780517-dc44e5f0e2a7?auto=format&fit=crop&w=1200&q=82',

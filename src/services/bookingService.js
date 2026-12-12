@@ -70,11 +70,17 @@ export const cancelBooking = async (bookingId) => {
   }
 };
 
+export const requestBookingCancellation = async (bookingId, reason) => {
+  const response = await api.post(`/bookings/${bookingId}/cancellation-request`, { reason });
+  return response.data;
+};
+
 export default {
   createBooking,
   addSeatsToBooking,
   getBookingById,
   getBookingDetails,
   getUserBookings,
-  cancelBooking
+  cancelBooking,
+  requestBookingCancellation,
 };

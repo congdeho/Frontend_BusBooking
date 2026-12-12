@@ -6,12 +6,14 @@ import {
 } from 'lucide-react';
 import DatePicker from '../components/DatePicker/DatePicker';
 import api from '../services/api';
+import vungTauImage from '../assets/destinations/vung-tau.jpg';
 
 const DESTINATION_IMAGES = {
   'đà lạt': 'https://images.unsplash.com/photo-1640407388440-5f5ed318829f?auto=format&fit=crop&w=900&q=82',
   'nha trang': 'https://images.unsplash.com/photo-1691810469041-7f05a6253597?auto=format&fit=crop&w=900&q=82',
   'phan thiết': 'https://images.unsplash.com/photo-1591252215923-9fa0072a556d?auto=format&fit=crop&w=900&q=82',
-  'vũng tàu': 'https://cdn.dealtoday.vn/e0a50daa4e0d4316a765ed3d34f8c5f1.jpg',
+  'vũng tàu': vungTauImage,
+  'vung tau': vungTauImage,
   'phan rang': 'https://cdn.tgdd.vn/Files/2021/07/03/1365363/kinh-nghiem-du-lich-vinh-vinh-hy-ninh-thuan-202107031419407628.jpg',
   'buôn ma thuột': 'https://media.vietravel.com/images/Content/mua-xuan-o-buon-ma-thuot-1266.jpg',
   'bình thuận': 'https://images.unsplash.com/photo-1589295780517-dc44e5f0e2a7?auto=format&fit=crop&w=900&q=82',
